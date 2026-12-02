@@ -134,6 +134,131 @@
       "name": "Reports, Analysis & Explanations",
       "item": [
         {
+          "name": "Upload CBC PDF Report (201 — attach local synthetic PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('sessionId', json.data.sessionId);",
+                  "pm.environment.set('sessionToken', json.data.accessToken);",
+                  "if (json.data.observations.length > 0) {",
+                  "  pm.environment.set('observationId', json.data.observations[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/upload-pdf",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions", "upload-pdf"]
+            }
+          }
+        },
+        {
+          "name": "Parse Pasted CBC Text (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('sessionId', json.data.sessionId);",
+                  "pm.environment.set('sessionToken', json.data.accessToken);",
+                  "if (json.data.observations.length > 0) {",
+                  "  pm.environment.set('observationId', json.data.observations[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportText\": \"Hemoglobin   11.5   g/dL   12.0 - 16.0\\nWBC Count   6.8   10^9/L   4.0 - 11.0\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/parse-text",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions", "parse-text"]
+            }
+          }
+        },
+        {
+          "name": "Add Manual Observation to Session (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-session-token", "value": "{{sessionToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rawTestName\": \"MCV\",\n  \"rawValue\": 89.2,\n  \"rawUnit\": \"fL\",\n  \"rawReferenceRange\": \"80 - 100\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/{{sessionId}}/observations",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions", "{{sessionId}}", "observations"]
+            }
+          }
+        },
+        {
+          "name": "Get Normalized Session Observations (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-session-token", "value": "{{sessionToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/{{sessionId}}/normalized",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions", "{{sessionId}}", "normalized"]
+            }
+          }
+        },
+        {
           "name": "Create Synthetic Report Session (201)",
           "event": [
             {

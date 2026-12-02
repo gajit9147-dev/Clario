@@ -83,12 +83,26 @@ API Prefix: `/api/v1`
 
 ---
 
-### 5. Create Report Session
+### 5. Create Report Session (Manual Entry)
 
 - **POST** `/api/v1/reports/sessions`
 - **Body**: `{ "observations": [{ "rawTestName", "rawValue", "rawUnit?", "rawReferenceRange?", "verificationStatus?" }] }` (`1..30` items)
-- **201 Created**: Returns `{ sessionId, accessToken, createdAt, updatedAt, observations }`.
+- **201 Created**: Returns `{ sessionId, accessToken, createdAt, updatedAt, observations, normalized }`.
 - **400 Bad Request** (`VALIDATION_ERROR`): Empty observations, invalid fields, or excessive input size.
+
+### 5a. Upload CBC PDF Report
+
+- **POST** `/api/v1/reports/sessions/upload-pdf`
+- **Body**: `multipart/form-data` with field `file` (PDF document, max `5 MB`, `%PDF-` magic-byte verified)
+- **201 Created**: Extracts text via `unpdf`, parses CBC rows (`UNVERIFIED`), normalizes concepts/units, and returns `{ sessionId, accessToken, totalPages, skippedLinesCount, warnings, observations, normalized }`.
+- **400 Bad Request** (`BAD_REQUEST`): Missing file, non-PDF file, corrupted/encrypted PDF, or scanned PDF without selectable text.
+- **413 Payload Too Large** (`PAYLOAD_TOO_LARGE`): File exceeds `5 MB`.
+
+### 5b. Parse Pasted CBC Report Text
+
+- **POST** `/api/v1/reports/sessions/parse-text`
+- **Body**: `{ "reportText": "..." }` (`1..50000` chars)
+- **201 Created**: Returns `{ sessionId, accessToken, skippedLinesCount, warnings, observations, normalized }`.
 
 ### 6. Get Report Session
 
@@ -97,6 +111,19 @@ API Prefix: `/api/v1`
 - **200 OK**: Returns session observations.
 - **403 Forbidden** (`FORBIDDEN`): Missing or invalid `x-session-token`.
 - **404 Not Found** (`NOT_FOUND`): Unknown `sessionId`.
+
+### 6a. Add Manual Observation to Session
+
+- **POST** `/api/v1/reports/sessions/:sessionId/observations`
+- **Headers**: `x-session-token: <accessToken>`
+- **Body**: `{ "rawTestName", "rawValue", "rawUnit?", "rawReferenceRange?", "verificationStatus?" }` (defaults to `CONFIRMED`)
+- **201 Created**: Returns updated session and `normalized` observations.
+
+### 6b. Get Normalized Observations for Session
+
+- **GET** `/api/v1/reports/sessions/:sessionId/normalized`
+- **Headers**: `x-session-token: <accessToken>`
+- **200 OK**: Returns `{ sessionId, normalized }`.
 
 ### 7. Confirm or Correct Observation
 

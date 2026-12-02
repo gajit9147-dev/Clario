@@ -1,8 +1,11 @@
 import type { AnalysisResult } from '../analysis/index.js';
-import { buildMinimizedAiObservationPayload } from '../privacy/index.js';
+import { buildAllowlistedAiObservationPayload } from '../privacy/index.js';
 import type { RagService } from '../rag/index.js';
 import type { GeminiClient, GroundedExplanation } from './ai.types.js';
-import { validateGroundedGeminiResponse } from './explanation.schema.js';
+import {
+  buildDeterministicComparisonExplanation,
+  validateGroundedGeminiResponse,
+} from './explanation.schema.js';
 import {
   CBC_EXPLANATION_PROMPT_VERSION,
   CBC_EXPLANATION_SYSTEM_PROMPT,
@@ -30,7 +33,7 @@ function buildSafeUnverifiedFallback(
       'Reviewed and approved educational knowledge for this measurement is not currently available, so a detailed AI medical explanation cannot be generated.',
     measurementMeaning: reason,
     comparisonStatus: analysis.comparisonStatus,
-    comparisonExplanation: analysis.assessmentReason,
+    comparisonExplanation: buildDeterministicComparisonExplanation(analysis),
     limitations: [
       'A single laboratory result cannot establish a diagnosis.',
       'Medically approved educational content is currently unavailable or pending review for this concept.',
@@ -65,16 +68,16 @@ export function createExplanationService(deps: {
       return buildSafeUnverifiedFallback(analysis, retrieval.reason);
     }
 
-    const minimizedInput = buildMinimizedAiObservationPayload({
-      conceptCode: analysis.canonicalConceptCode,
+    const allowlistedInput = buildAllowlistedAiObservationPayload({
+      conceptCode: retrieval.bundle.canonicalCode,
       medicalName: retrieval.bundle.medicalName,
       comparisonStatus: analysis.comparisonStatus,
       parsedNumericValue: analysis.parsedNumericValue,
       normalizedUnit: analysis.normalizedUnit,
-      originalReferenceRangeText: analysis.originalReferenceRangeText,
+      parsedRangeBounds: analysis.parsedRangeBounds,
     });
 
-    const userPrompt = buildGroundedUserPrompt(minimizedInput, retrieval.bundle);
+    const userPrompt = buildGroundedUserPrompt(allowlistedInput, retrieval.bundle);
     const rawResponseText = await deps.geminiClient.generateStructuredJson({
       systemPrompt: CBC_EXPLANATION_SYSTEM_PROMPT,
       userPrompt,

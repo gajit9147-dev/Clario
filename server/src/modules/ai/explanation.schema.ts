@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '../../utils/errors.js';
-import type { AnalysisResult } from '../analysis/index.js';
+import type { AnalysisResult, ComparisonStatus } from '../analysis/index.js';
 import type { ApprovedKnowledgeBundle } from '../rag/index.js';
 import type { GroundedExplanation, VerifiedSourceCitation } from './ai.types.js';
 import { CBC_EXPLANATION_PROMPT_VERSION } from './prompts/cbc-explanation.prompt.js';
@@ -14,7 +14,6 @@ export const rawGeminiExplanationSchema = z
     simpleExplanation: nonEmptyTrimmed,
     measurementMeaning: nonEmptyTrimmed,
     comparisonStatus: z.enum(['BELOW_RANGE', 'WITHIN_RANGE', 'ABOVE_RANGE', 'NOT_ASSESSED']),
-    comparisonExplanation: nonEmptyTrimmed,
     limitations: z.array(nonEmptyTrimmed).min(1, 'At least one limitation is required'),
     doctorQuestions: z
       .array(nonEmptyTrimmed)
@@ -44,6 +43,64 @@ const UNSAFE_QUESTION_PATTERNS: readonly RegExp[] = [
 const INVENTED_RANGE_PATTERN =
   /\b(?:normal|reference)\s+range\s+(?:is|of)\s+\d+(?:\.\d+)?\s*(?:-|–|to)\s*\d+(?:\.\d+)?/i;
 
+const CONTRADICTION_PATTERNS_BY_STATUS: Readonly<Record<ComparisonStatus, readonly RegExp[]>> = {
+  BELOW_RANGE: [
+    /\bwithin\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\bin\s+(?:the\s+)?(?:normal|reference)\s+range\b/i,
+    /\babove\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks|falls)\s+(?:completely\s+)?(?:normal|high|elevated)\b/i,
+    /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:completely\s+)?(?:normal|high|elevated)\b/i,
+    /\bnothing\s+to\s+worry\s+about\b/i,
+  ],
+  ABOVE_RANGE: [
+    /\bwithin\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\bin\s+(?:the\s+)?(?:normal|reference)\s+range\b/i,
+    /\bbelow\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks|falls)\s+(?:completely\s+)?(?:normal|low|decreased)\b/i,
+    /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:completely\s+)?(?:normal|low|decreased)\b/i,
+    /\bnothing\s+to\s+worry\s+about\b/i,
+  ],
+  WITHIN_RANGE: [
+    /\bbelow\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\babove\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\boutside\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks)\s+(?:abnormal|elevated|low|high)\b/i,
+    /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:abnormal|elevated|low|high)\b/i,
+  ],
+  NOT_ASSESSED: [
+    /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks|falls)\s+(?:below|within|above|outside)\b/i,
+    /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:below|within|above|outside|normal|abnormal|low|high|elevated)\b/i,
+    /\b(?:below|within|above|outside)\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks)\s+(?:normal|abnormal|low|high|elevated)\b/i,
+  ],
+};
+
+export function buildDeterministicComparisonExplanation(analysis: AnalysisResult): string {
+  switch (analysis.comparisonStatus) {
+    case 'BELOW_RANGE':
+      return `Deterministic comparison status: BELOW_RANGE. ${analysis.assessmentReason}.`;
+    case 'WITHIN_RANGE':
+      return `Deterministic comparison status: WITHIN_RANGE. ${analysis.assessmentReason}.`;
+    case 'ABOVE_RANGE':
+      return `Deterministic comparison status: ABOVE_RANGE. ${analysis.assessmentReason}.`;
+    case 'NOT_ASSESSED':
+      return `Deterministic comparison status: NOT_ASSESSED. ${analysis.assessmentReason}.`;
+  }
+}
+
+function assertNoStatusContradiction(text: string, status: ComparisonStatus): void {
+  const patterns = CONTRADICTION_PATTERNS_BY_STATUS[status];
+  for (const pattern of patterns) {
+    if (pattern.test(text)) {
+      throw new AppError({
+        message: `Generated explanation contradicted deterministic comparisonStatus "${status}"`,
+        statusCode: 502,
+        code: 'AI_INVALID_OUTPUT',
+      });
+    }
+  }
+}
+
 function assertSafeMedicalText(text: string, analysis: AnalysisResult): void {
   for (const pattern of UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS) {
     if (pattern.test(text)) {
@@ -62,12 +119,15 @@ function assertSafeMedicalText(text: string, analysis: AnalysisResult): void {
       code: 'AI_INVALID_OUTPUT',
     });
   }
+
+  assertNoStatusContradiction(text, analysis.comparisonStatus);
 }
 
 function validateDoctorQuestions(
   questions: readonly string[],
   conceptCode: string,
   medicalName: string,
+  analysis: AnalysisResult,
 ): readonly string[] {
   const cleaned = questions.map((q) => q.trim());
   for (const question of cleaned) {
@@ -88,6 +148,8 @@ function validateDoctorQuestions(
         });
       }
     }
+
+    assertSafeMedicalText(question, analysis);
   }
 
   const normalizedTermTokens = new Set(
@@ -199,7 +261,6 @@ export function validateGroundedGeminiResponse(
 
   assertSafeMedicalText(data.simpleExplanation, analysis);
   assertSafeMedicalText(data.measurementMeaning, analysis);
-  assertSafeMedicalText(data.comparisonExplanation, analysis);
   for (const limitation of data.limitations) {
     assertSafeMedicalText(limitation, analysis);
   }
@@ -208,6 +269,7 @@ export function validateGroundedGeminiResponse(
     data.doctorQuestions,
     knowledge.canonicalCode,
     knowledge.medicalName,
+    analysis,
   );
 
   return {
@@ -216,7 +278,7 @@ export function validateGroundedGeminiResponse(
     simpleExplanation: data.simpleExplanation,
     measurementMeaning: data.measurementMeaning,
     comparisonStatus: analysis.comparisonStatus,
-    comparisonExplanation: data.comparisonExplanation,
+    comparisonExplanation: buildDeterministicComparisonExplanation(analysis),
     limitations: data.limitations,
     doctorQuestions: validatedQuestions,
     chunkIds: uniqueChunkIds,

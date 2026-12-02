@@ -6,6 +6,7 @@ export type {
   VerifiedSourceCitation,
 } from './ai.types.js';
 export {
+  buildDeterministicComparisonExplanation,
   rawGeminiExplanationSchema,
   validateGroundedGeminiResponse,
   type RawGeminiExplanation,

@@ -80,3 +80,41 @@ API Prefix: `/api/v1`
 - **200 OK**: Returns `{ matchType: "CANONICAL_CODE", matchedOn, concept, chunks, sources }`.
 - **400 Bad Request** (`VALIDATION_ERROR`): Invalid code format.
 - **404 Not Found** (`NOT_FOUND`): Unknown canonical code.
+
+---
+
+### 5. Create Report Session
+
+- **POST** `/api/v1/reports/sessions`
+- **Body**: `{ "observations": [{ "rawTestName", "rawValue", "rawUnit?", "rawReferenceRange?", "verificationStatus?" }] }` (`1..30` items)
+- **201 Created**: Returns `{ sessionId, accessToken, createdAt, updatedAt, observations }`.
+- **400 Bad Request** (`VALIDATION_ERROR`): Empty observations, invalid fields, or excessive input size.
+
+### 6. Get Report Session
+
+- **GET** `/api/v1/reports/sessions/:sessionId`
+- **Headers**: `x-session-token: <accessToken>`
+- **200 OK**: Returns session observations.
+- **403 Forbidden** (`FORBIDDEN`): Missing or invalid `x-session-token`.
+- **404 Not Found** (`NOT_FOUND`): Unknown `sessionId`.
+
+### 7. Confirm or Correct Observation
+
+- **PATCH** `/api/v1/reports/sessions/:sessionId/observations/:observationId/confirm`
+- **Headers**: `x-session-token: <accessToken>`
+- **Body**: `{ "verificationStatus": "CONFIRMED" | "CORRECTED" | "REJECTED", ...optionalCorrectedFields }`
+- **200 OK**: Returns updated session.
+
+### 8. Run Deterministic CBC Reference-Range Analysis
+
+- **GET** `/api/v1/reports/sessions/:sessionId/analysis`
+- **Headers**: `x-session-token: <accessToken>`
+- **200 OK**: Returns `{ sessionId, results: AnalysisResult[] }` with deterministic `BELOW_RANGE | WITHIN_RANGE | ABOVE_RANGE | NOT_ASSESSED` statuses.
+
+### 9. Generate Grounded Explanations (RAG + Gemini / Safe Fallback)
+
+- **POST** `/api/v1/reports/sessions/:sessionId/explanations`
+- **Headers**: `x-session-token: <accessToken>`
+- **Rate Limited**: Subject to `AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MS` (`429 RATE_LIMITED`).
+- **200 OK**: Returns `{ sessionId, analysisResults, explanations }` with verified source citations or safe fallback when approved knowledge is unavailable (`PENDING_REVIEW`).
+- **502 / 503 / 504**: Clean error envelope on malformed AI output (`AI_INVALID_OUTPUT`), missing/unavailable provider (`AI_UNAVAILABLE`), or timeout (`AI_TIMEOUT`).

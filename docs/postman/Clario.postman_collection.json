@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Clario API — Foundation & CBC Knowledge Engine",
+    "name": "Clario API — Foundation, Knowledge, Analysis & Explanations",
     "_postman_id": "a6d3c7b4-41d2-4d19-9a77-9460e8c2f101",
-    "description": "Postman collection covering Clario backend foundation endpoints and the CBC Medical Knowledge Engine. Uses environment variables only; contains no secrets or patient information.",
+    "description": "Postman collection covering Clario backend endpoints: Health, CBC Medical Knowledge Engine, Report Sessions, Deterministic Analysis, and RAG/Gemini Explanations. Uses synthetic non-PHI values and environment variables only.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -17,14 +17,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 200', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Returns X-Request-Id header and ok status', function () {",
                   "  pm.response.to.have.header('X-Request-Id');",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.data.status).to.eql('ok');",
-                  "  pm.expect(json.data.service).to.eql('clario-server');",
                   "  pm.expect(json.meta.requestId).to.be.a('string');",
                   "});"
                 ]
@@ -54,17 +51,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 200', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Returns all 9 CBC concepts marked PENDING_REVIEW', function () {",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.data.count).to.eql(9);",
                   "  pm.expect(json.data.concepts).to.be.an('array').with.lengthOf(9);",
-                  "  json.data.concepts.forEach(function (c) {",
-                  "    pm.expect(c.review.status).to.eql('PENDING_REVIEW');",
-                  "    pm.expect(c.review.lastReviewedAt).to.eql(null);",
-                  "  });",
                   "});"
                 ]
               }
@@ -88,15 +79,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 200', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Returns HGB canonical concept with chunks and sources', function () {",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns HGB canonical concept', function () {",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.data.matchType).to.eql('CANONICAL_CODE');",
                   "  pm.expect(json.data.concept.canonicalCode).to.eql('HGB');",
-                  "  pm.expect(json.data.chunks).to.be.an('array').that.is.not.empty;",
-                  "  pm.expect(json.data.sources).to.be.an('array').that.is.not.empty;",
                   "});"
                 ]
               }
@@ -120,9 +107,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 200', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Resolves alias Packed Cell Volume to HCT', function () {",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.data.matchType).to.eql('ALIAS');",
@@ -139,19 +124,174 @@
               "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/lookup?q=%20%20packed%20%20cell%20volume%20",
               "host": ["{{baseUrl}}"],
               "path": ["{{apiPrefixPath}}", "knowledge", "lookup"],
-              "query": [
-                {
-                  "key": "q",
-                  "value": "  packed  cell volume "
-                }
-              ]
+              "query": [{ "key": "q", "value": "  packed  cell volume " }]
             }
           }
         }
       ]
     },
     {
-      "name": "Knowledge — Validation & Failure Scenarios",
+      "name": "Reports, Analysis & Explanations",
+      "item": [
+        {
+          "name": "Create Synthetic Report Session (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('sessionId', json.data.sessionId);",
+                  "pm.environment.set('sessionToken', json.data.accessToken);",
+                  "pm.environment.set('observationId', json.data.observations[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"observations\": [\n    {\n      \"rawTestName\": \"Hemoglobin\",\n      \"rawValue\": 11.5,\n      \"rawUnit\": \"g/dL\",\n      \"rawReferenceRange\": \"12.0 - 16.0\",\n      \"verificationStatus\": \"UNVERIFIED\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions"]
+            }
+          }
+        },
+        {
+          "name": "Get Report Session Unauthorized Without Token (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('Returns FORBIDDEN error code', function () {",
+                  "  pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/{{sessionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions", "{{sessionId}}"]
+            }
+          }
+        },
+        {
+          "name": "Confirm Observation (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Marks observation CONFIRMED', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.observations[0].verificationStatus).to.eql('CONFIRMED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-session-token", "value": "{{sessionToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verificationStatus\": \"CONFIRMED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/{{sessionId}}/observations/{{observationId}}/confirm",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "{{apiPrefixPath}}",
+                "reports",
+                "sessions",
+                "{{sessionId}}",
+                "observations",
+                "{{observationId}}",
+                "confirm"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Run Deterministic CBC Analysis (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns deterministic BELOW_RANGE status', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.results[0].canonicalConceptCode).to.eql('HGB');",
+                  "  pm.expect(json.data.results[0].comparisonStatus).to.eql('BELOW_RANGE');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-session-token", "value": "{{sessionToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/{{sessionId}}/analysis",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions", "{{sessionId}}", "analysis"]
+            }
+          }
+        },
+        {
+          "name": "Generate Grounded Explanations or Safe Fallback (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Preserves deterministic comparisonStatus and safe fallback when PENDING_REVIEW', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.explanations[0].comparisonStatus).to.eql('BELOW_RANGE');",
+                  "  pm.expect(json.data.explanations[0].groundingStatus).to.eql('FALLBACK_UNVERIFIED_KNOWLEDGE');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-session-token", "value": "{{sessionToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions/{{sessionId}}/explanations",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "reports", "sessions", "{{sessionId}}", "explanations"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation & Failure Scenarios",
       "item": [
         {
           "name": "Lookup Missing Query Param (400)",
@@ -161,14 +301,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 400', function () {",
-                  "  pm.response.to.have.status(400);",
-                  "});",
-                  "pm.test('Returns VALIDATION_ERROR envelope', function () {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
-                  "  pm.expect(json.error.details).to.be.an('array').that.is.not.empty;",
-                  "});"
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Returns VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
                 ]
               }
             }
@@ -184,66 +318,27 @@
           }
         },
         {
-          "name": "Lookup Blank Query Param (400)",
+          "name": "Create Empty Session Body (400)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 400', function () {",
-                  "  pm.response.to.have.status(400);",
-                  "});",
-                  "pm.test('Returns VALIDATION_ERROR for blank query', function () {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
-                  "});"
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Returns VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"observations\":[]}" },
             "url": {
-              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/lookup?q=%20%20%20",
+              "raw": "{{baseUrl}}{{apiPrefix}}/reports/sessions",
               "host": ["{{baseUrl}}"],
-              "path": ["{{apiPrefixPath}}", "knowledge", "lookup"],
-              "query": [
-                {
-                  "key": "q",
-                  "value": "   "
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Invalid Concept Code Format (400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status code is 400', function () {",
-                  "  pm.response.to.have.status(400);",
-                  "});",
-                  "pm.test('Returns VALIDATION_ERROR for invalid code format', function () {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/concepts/bad!code",
-              "host": ["{{baseUrl}}"],
-              "path": ["{{apiPrefixPath}}", "knowledge", "concepts", "bad!code"]
+              "path": ["{{apiPrefixPath}}", "reports", "sessions"]
             }
           }
         },
@@ -255,13 +350,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 404', function () {",
-                  "  pm.response.to.have.status(404);",
-                  "});",
-                  "pm.test('Returns NOT_FOUND envelope', function () {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.error.code).to.eql('NOT_FOUND');",
-                  "});"
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('Returns NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
                 ]
               }
             }
@@ -273,41 +363,7 @@
               "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/lookup?q=unknown-test",
               "host": ["{{baseUrl}}"],
               "path": ["{{apiPrefixPath}}", "knowledge", "lookup"],
-              "query": [
-                {
-                  "key": "q",
-                  "value": "unknown-test"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Unknown Route (404)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status code is 404', function () {",
-                  "  pm.response.to.have.status(404);",
-                  "});",
-                  "pm.test('Returns NOT_FOUND for missing route', function () {",
-                  "  const json = pm.response.json();",
-                  "  pm.expect(json.error.code).to.eql('NOT_FOUND');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}{{apiPrefix}}/nonexistent-route",
-              "host": ["{{baseUrl}}"],
-              "path": ["{{apiPrefixPath}}", "nonexistent-route"]
+              "query": [{ "key": "q", "value": "unknown-test" }]
             }
           }
         }

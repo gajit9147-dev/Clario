@@ -1,5 +1,15 @@
 export type ErrorCode =
-  'BAD_REQUEST' | 'VALIDATION_ERROR' | 'NOT_FOUND' | 'PAYLOAD_TOO_LARGE' | 'INTERNAL_ERROR';
+  | 'BAD_REQUEST'
+  | 'VALIDATION_ERROR'
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'RATE_LIMITED'
+  | 'AI_UNAVAILABLE'
+  | 'AI_TIMEOUT'
+  | 'AI_RATE_LIMITED'
+  | 'AI_INVALID_OUTPUT'
+  | 'INTERNAL_ERROR';
 
 export interface ErrorDetail {
   path: string;
@@ -47,6 +57,16 @@ export class ValidationError extends AppError {
       statusCode: 400,
       code: 'VALIDATION_ERROR',
       ...(details !== undefined ? { details } : {}),
+    });
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message = 'Access denied') {
+    super({
+      message,
+      statusCode: 403,
+      code: 'FORBIDDEN',
     });
   }
 }

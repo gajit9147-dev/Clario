@@ -2,19 +2,22 @@
 
 ## Test Suites
 
-| Suite                | Location             | Purpose                                                                                                   | Runner             |
-| -------------------- | -------------------- | --------------------------------------------------------------------------------------------------------- | ------------------ |
-| Unit Tests           | `tests/unit/`        | Knowledge schema validation, deterministic lookup, case/whitespace normalization, error classes           | Vitest             |
-| Integration Tests    | `tests/integration/` | Real Express HTTP endpoint verification via Supertest (`health`, `knowledge` endpoints, validation, 404s) | Vitest + Supertest |
-| Security Tests       | `tests/security/`    | Security headers, CORS enforcement, malformed JSON & payload limits, error sanitization                   | Vitest + Supertest |
-| Client Smoke Tests   | `client/tests/`      | Presentational shell render verification                                                                  | Vitest             |
-| Postman Verification | `docs/postman/`      | Manual/automated API collection covering success, 400 validation, and 404 failure scenarios               | Postman            |
+| Suite                                   | Location             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Runner                             |
+| --------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Backend Unit Tests                      | `tests/unit/`        | Environment/error config, knowledge seed schema/lookup, PDF signature/size/`MAX_PDF_PAGES` (`20`) limits, multi-format CBC line parsing & unit normalization, deterministic range-comparison rules (`analysis.service`), and RAG/Gemini prompt/schema validation                                                                                                                                                                                                                    | Vitest                             |
+| Backend Integration & Concurrency Tests | `tests/integration/` | Real Express HTTP lifecycle (`health`, `knowledge`, `reports` sessions, PDF upload, text parsing, observation add/confirm/edit, deterministic analysis, grounded/fallback explanations), `observationId` propagation, concurrent in-flight retry deduplication, FIFO cache eviction, mid-generation observation mutation/deletion/expiry safety, and bounded retry `409 CONFLICT` handling                                                                                          | Vitest + Supertest                 |
+| Security & Medical Safety Tests         | `tests/security/`    | Helmet security headers, CORS allowlisting, `100kb` JSON body limit, `403`/`404` token isolation, session TTL expiry & periodic cleanup, explicit deletion, recursive nested log PII redaction, strict Gemini payload allowlisting, adversarial diagnostic/contradiction/hallucination rejection, encrypted/oversized/malformed PDF hardening, and range boundary edge cases                                                                                                        | Vitest + Supertest                 |
+| Frontend Unit & Integration Tests       | `client/tests/`      | React 19 shell rendering, file & manual input validation, Zod response schema validation, extended timeouts (`60_000 ms`) & retry idempotency, synchronous double-submit prevention, draft preservation on failed manual add / edit / network timeout, Start Over confirmation & deletion handling, `404` expiry recovery, and strict `observationId` explanation matching (duplicate concepts, reordered responses, missing/duplicate/unknown/mismatched ID fail-closed fallbacks) | Vitest + Testing Library (`jsdom`) |
+| Postman Verification                    | `docs/postman/`      | Manual/automated HTTP collection covering success, `400` validation, and `404` failure scenarios                                                                                                                                                                                                                                                                                                                                                                                    | Postman                            |
+
+All automated Vitest tests run offline using deterministic mocks for Gemini/HTTP layers and synthetic PDF buffers — no live Gemini credentials or external network access are required.
 
 ## Quality Gates
 
-All changes must pass before completion:
+Commands match root `package.json` scripts and `.github/workflows/ci.yml`:
 
-1. `npm run lint`
-2. `npm run typecheck`
-3. `npm test`
-4. `npm run build`
+1. `npm run format:check` (`prettier --check .`)
+2. `npm run lint` (`eslint .` with `@typescript-eslint/strictTypeChecked`)
+3. `npm run typecheck` (`tsc --noEmit` for both `server` and `client`)
+4. `npm test` (`vitest run`)
+5. `npm run build` (`tsc` for `server` + `tsc --noEmit && vite build` for `client`)

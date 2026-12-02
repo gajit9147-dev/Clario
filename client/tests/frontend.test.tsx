@@ -1167,14 +1167,46 @@ describe('Result-Explanation Deterministic Matching', () => {
     expect(matched[2]?.unavailableReason).toBeNull();
   });
 
-  it('safely rejects missing, duplicate, unknown, and mismatched observationIds without concept fallback', () => {
+  it('fails closed across the batch when unknown extra or missing explanation IDs are returned', () => {
+    const results = [
+      makeResult('obs-1', 'HGB', 'BELOW_RANGE'),
+      makeResult('obs-2', 'WBC', 'WITHIN_RANGE'),
+    ];
+
+    const withUnknownExtra = [
+      makeExplanation('obs-1', 'HGB', 'BELOW_RANGE', 'Valid HGB'),
+      makeExplanation('obs-2', 'WBC', 'WITHIN_RANGE', 'Valid WBC'),
+      makeExplanation('obs-unknown-extra', 'PLT', 'WITHIN_RANGE', 'Unexpected extra explanation'),
+    ];
+    const matchedUnknown = matchExplanationsToResults(results, withUnknownExtra);
+    expect(matchedUnknown[0]?.explanation).toBeUndefined();
+    expect(matchedUnknown[1]?.explanation).toBeUndefined();
+    expect(matchedUnknown[0]?.unavailableReason).toMatch(
+      /Unexpected or unknown explanation observation IDs/i,
+    );
+    expect(matchedUnknown[1]?.unavailableReason).toMatch(
+      /Unexpected or unknown explanation observation IDs/i,
+    );
+
+    const withMissingExplanationId = [
+      makeExplanation('obs-1', 'HGB', 'BELOW_RANGE', 'Valid HGB'),
+      makeExplanation('', 'WBC', 'WITHIN_RANGE', 'Missing explanation ID'),
+    ];
+    const matchedMissingId = matchExplanationsToResults(results, withMissingExplanationId);
+    expect(matchedMissingId[0]?.explanation).toBeUndefined();
+    expect(matchedMissingId[1]?.explanation).toBeUndefined();
+    expect(matchedMissingId[0]?.unavailableReason).toMatch(/missing its observation ID/i);
+  });
+
+  it('safely rejects missing analysis IDs, duplicate IDs, omitted explanations, and mismatched concept/status without fallback', () => {
     const results = [
       makeResult('', 'HGB', 'BELOW_RANGE'),
       makeResult('obs-dup-res', 'MCV', 'NOT_ASSESSED'),
       makeResult('obs-dup-res', 'MCV', 'NOT_ASSESSED'),
       makeResult('obs-dup-exp', 'PLT', 'WITHIN_RANGE'),
       makeResult('obs-mismatch', 'RBC', 'ABOVE_RANGE'),
-      makeResult('obs-unknown-target', 'HGB', 'BELOW_RANGE'),
+      makeResult('obs-status-mismatch', 'RDW', 'ABOVE_RANGE'),
+      makeResult('obs-omitted', 'MCH', 'WITHIN_RANGE'),
       makeResult('obs-ok', 'HCT', 'WITHIN_RANGE'),
     ];
     const explanations = [
@@ -1182,8 +1214,7 @@ describe('Result-Explanation Deterministic Matching', () => {
       makeExplanation('obs-dup-exp', 'PLT', 'WITHIN_RANGE', 'PLT 1'),
       makeExplanation('obs-dup-exp', 'PLT', 'WITHIN_RANGE', 'PLT 2'),
       makeExplanation('obs-mismatch', 'WBC', 'ABOVE_RANGE', 'Mismatched concept code'),
-      // Same conceptCode + comparisonStatus as obs-unknown-target, but unknown observationId -> MUST NOT fall back!
-      makeExplanation('obs-other-unknown', 'HGB', 'BELOW_RANGE', 'Should not match by conceptCode'),
+      makeExplanation('obs-status-mismatch', 'RDW', 'WITHIN_RANGE', 'Mismatched status'),
       makeExplanation('obs-ok', 'HCT', 'WITHIN_RANGE', 'Valid HCT explanation'),
     ];
 
@@ -1203,10 +1234,13 @@ describe('Result-Explanation Deterministic Matching', () => {
     expect(matched[4]?.unavailableReason).toMatch(/metadata did not match/i);
 
     expect(matched[5]?.explanation).toBeUndefined();
-    expect(matched[5]?.unavailableReason).toMatch(/No matching explanation was returned/i);
+    expect(matched[5]?.unavailableReason).toMatch(/metadata did not match/i);
 
-    expect(matched[6]?.explanation?.simpleExplanation).toBe('Valid HCT explanation');
-    expect(matched[6]?.unavailableReason).toBeNull();
+    expect(matched[6]?.explanation).toBeUndefined();
+    expect(matched[6]?.unavailableReason).toMatch(/No matching explanation was returned/i);
+
+    expect(matched[7]?.explanation?.simpleExplanation).toBe('Valid HCT explanation');
+    expect(matched[7]?.unavailableReason).toBeNull();
   });
 
   it('renders safe fallback in UI when observationIds are missing, duplicated, or mismatched', async () => {

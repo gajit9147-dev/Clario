@@ -4,6 +4,7 @@ import { createApp } from '../../server/src/app.js';
 import { loadEnvConfig } from '../../server/src/config/env.js';
 import type { GeminiClient } from '../../server/src/modules/ai/index.js';
 import { createProcessLocalExplanationJobCache } from '../../server/src/modules/ai/index.js';
+import { createInMemoryReportSessionStore } from '../../server/src/modules/ingestion/index.js';
 import { createKnowledgeServiceFromData } from '../../server/src/modules/knowledge/index.js';
 
 describe('Report Session, Confirmation, Analysis & Explanation API Integration', () => {
@@ -470,6 +471,10 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
     });
 
     let callNum = 0;
+    let notifyCall2Started: (() => void) | undefined;
+    const call2Started = new Promise<void>((resolve) => {
+      notifyCall2Started = resolve;
+    });
     let releaseCall2: (() => void) | undefined;
     const call2Gate = new Promise<void>((resolve) => {
       releaseCall2 = resolve;
@@ -482,6 +487,7 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
           throw new Error('Transient Gemini failure');
         }
         if (callNum === 2) {
+          notifyCall2Started?.();
           await call2Gate;
         }
         return JSON.stringify({
@@ -534,8 +540,9 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
     // 2. Retry starts in-flight call #2; mutate observation BEFORE call #2 finishes
     const midMutationReq = request(app)
       .post(`/api/v1/reports/sessions/${sessionId}/explanations`)
-      .set('x-session-token', accessToken);
-    await new Promise((r) => setTimeout(r, 20));
+      .set('x-session-token', accessToken)
+      .then((res) => res);
+    await call2Started;
 
     await request(app)
       .patch(`/api/v1/reports/sessions/${sessionId}/observations/${String(obsId)}/confirm`)
@@ -563,7 +570,7 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
     expect(afterDeleteRes.status).toBe(404);
   });
 
-  it('bounds ExplanationJobCache entries via FIFO eviction', async () => {
+  it('evicts oldest COMPLETED jobs while never evicting active IN_FLIGHT jobs and preserves bounded memory', async () => {
     const cache = createProcessLocalExplanationJobCache(2);
     const makeObs = (id: string) => [
       {
@@ -577,17 +584,309 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
       },
     ];
 
-    await cache.runOrReuse('s1', makeObs('o1'), () =>
-      Promise.resolve({ analysisResults: [], explanations: [] }),
-    );
+    // Fill cache with s1 (IN_FLIGHT) and s2 (COMPLETED)
+    let resolveS1: (() => void) | undefined;
+    const s1Gate = new Promise<void>((resolve) => {
+      resolveS1 = resolve;
+    });
+    let s1Computes = 0;
+    const s1Promise = cache.runOrReuse('s1', makeObs('o1'), async () => {
+      s1Computes += 1;
+      await s1Gate;
+      return { analysisResults: [], explanations: [] };
+    });
+
     await cache.runOrReuse('s2', makeObs('o2'), () =>
       Promise.resolve({ analysisResults: [], explanations: [] }),
     );
     expect(cache.size()).toBe(2);
 
-    await cache.runOrReuse('s3', makeObs('o3'), () =>
+    // Adding s3 must evict s2 (oldest COMPLETED), NEVER s1 (active IN_FLIGHT)
+    let resolveS3: (() => void) | undefined;
+    const s3Gate = new Promise<void>((resolve) => {
+      resolveS3 = resolve;
+    });
+    const s3Promise = cache.runOrReuse('s3', makeObs('o3'), async () => {
+      await s3Gate;
+      return { analysisResults: [], explanations: [] };
+    });
+    expect(cache.size()).toBe(2);
+
+    // Overlapping retry for s1 still shares the surviving IN_FLIGHT job (no duplicate work)
+    await expect(
+      Promise.race([
+        cache.runOrReuse('s1', makeObs('o1'), () => {
+          s1Computes += 1;
+          return Promise.resolve({ analysisResults: [], explanations: [] });
+        }),
+        new Promise((resolve) =>
+          setTimeout(() => {
+            resolve('still-pending');
+          }, 10),
+        ),
+      ]),
+    ).resolves.toBe('still-pending');
+    expect(s1Computes).toBe(1);
+
+    // When ALL entries are IN_FLIGHT (s1 & s3), a 3rd concurrent session runs uncached without evicting s1 or s3
+    let s4Computes = 0;
+    await cache.runOrReuse('s4', makeObs('o4'), () => {
+      s4Computes += 1;
+      return Promise.resolve({ analysisResults: [], explanations: [] });
+    });
+    expect(s4Computes).toBe(1);
+    expect(cache.size()).toBe(2);
+
+    resolveS1?.();
+    resolveS3?.();
+    await Promise.all([s1Promise, s3Promise]);
+
+    // Invalidation during an active job prevents late completion from repopulating cache
+    let resolveActive: (() => void) | undefined;
+    const activeGate = new Promise<void>((resolve) => {
+      resolveActive = resolve;
+    });
+    const activePromise = cache.runOrReuse('s-active', makeObs('o-act'), async () => {
+      await activeGate;
+      return { analysisResults: [], explanations: [] };
+    });
+    cache.invalidate('s-active');
+    const sizeAfterInvalidate = cache.size();
+    resolveActive?.();
+    await activePromise;
+    expect(cache.size()).toBe(sizeAfterInvalidate);
+
+    // Conditional fingerprint invalidation does not remove a newer fingerprint's entry
+    await cache.runOrReuse('s-cond', makeObs('o-v1'), () =>
       Promise.resolve({ analysisResults: [], explanations: [] }),
     );
-    expect(cache.size()).toBe(2);
+    cache.invalidate('s-cond', 'non-matching-fingerprint');
+    let recomputedCond = 0;
+    await cache.runOrReuse('s-cond', makeObs('o-v1'), () => {
+      recomputedCond += 1;
+      return Promise.resolve({ analysisResults: [], explanations: [] });
+    });
+    expect(recomputedCond).toBe(0);
+  });
+
+  it('handles mutation during first/second AI request, consecutive mutation 409 conflict, mid-flight deletion, and mid-flight expiry', async () => {
+    const env = loadEnvConfig({
+      NODE_ENV: 'test',
+      AI_RATE_LIMIT_MAX: '50',
+      AI_RATE_LIMIT_WINDOW_MS: '60000',
+    });
+
+    const approvedKnowledge = createKnowledgeServiceFromData({
+      sources: [
+        {
+          id: 'src:medlineplus:cbc',
+          name: 'MedlinePlus — CBC',
+          publisher: 'MedlinePlus',
+          url: 'https://medlineplus.gov/lab-tests/complete-blood-count-cbc/',
+          relevantConcepts: ['HGB'],
+          review: {
+            status: 'APPROVED',
+            lastReviewedAt: '2026-12-01T00:00:00.000Z',
+            reviewerRole: 'Reviewer',
+            notes: null,
+          },
+        },
+      ],
+      concepts: [
+        {
+          id: 'concept:cbc:HGB',
+          canonicalCode: 'HGB',
+          fullName: 'Hemoglobin',
+          category: 'CBC',
+          patientDescription: 'Oxygen-carrying protein in red blood cells.',
+          aliases: [{ alias: 'Hemoglobin', kind: 'COMMON_NAME' }],
+          supportedUnits: ['g/dL'],
+          terminology: [{ system: 'CLINICAL_TERM', label: 'Hemoglobin' }],
+          synonyms: ['Haemoglobin'],
+          sourceIds: ['src:medlineplus:cbc'],
+          review: {
+            status: 'APPROVED',
+            lastReviewedAt: '2026-12-01T00:00:00.000Z',
+            reviewerRole: 'Reviewer',
+            notes: null,
+          },
+        },
+      ],
+      chunks: [
+        {
+          id: 'chunk:cbc:HGB:overview',
+          conceptCode: 'HGB',
+          topic: 'OVERVIEW',
+          title: 'Hemoglobin Overview',
+          content: 'Hemoglobin carries oxygen in red blood cells.',
+          sourceIds: ['src:medlineplus:cbc'],
+          review: {
+            status: 'APPROVED',
+            lastReviewedAt: '2026-12-01T00:00:00.000Z',
+            reviewerRole: 'Reviewer',
+            notes: null,
+          },
+        },
+      ],
+    });
+
+    let currentNow = 1_700_000_000_000;
+    const sessionStore = createInMemoryReportSessionStore({
+      ttlMs: 5000,
+      cleanupIntervalMs: 0,
+      nowFn: () => currentNow,
+    });
+
+    const pendingGates: Array<() => void> = [];
+    const callArrivedWaiters: Array<() => void> = [];
+    const mockGemini: GeminiClient = {
+      generateStructuredJson: vi.fn().mockImplementation(async () => {
+        await new Promise<void>((resolve) => {
+          pendingGates.push(resolve);
+          callArrivedWaiters.shift()?.();
+        });
+        return JSON.stringify({
+          conceptCode: 'HGB',
+          medicalName: 'Hemoglobin',
+          simpleExplanation: 'Hemoglobin carries oxygen in red blood cells.',
+          measurementMeaning: 'Measures hemoglobin concentration in blood.',
+          comparisonStatus: 'BELOW_RANGE',
+          limitations: ['A single laboratory result cannot establish a diagnosis.'],
+          doctorQuestions: ['Does my medical history affect this Hemoglobin result?'],
+          chunkIds: ['chunk:cbc:HGB:overview'],
+          sourceIds: ['src:medlineplus:cbc'],
+        });
+      }),
+    };
+
+    const app = createApp({
+      env,
+      knowledgeService: approvedKnowledge,
+      geminiClient: mockGemini,
+      sessionStore,
+    });
+
+    const createSession = async () => {
+      const created = await request(app)
+        .post('/api/v1/reports/sessions')
+        .send({
+          observations: [
+            {
+              rawTestName: 'Hemoglobin',
+              rawValue: 10.1,
+              rawUnit: 'g/dL',
+              rawReferenceRange: '12.0 - 16.0',
+              verificationStatus: 'CONFIRMED',
+            },
+          ],
+        });
+      const data = (
+        created.body as {
+          data: { sessionId: string; accessToken: string; observations: Array<{ id: string }> };
+        }
+      ).data;
+      return {
+        sessionId: data.sessionId,
+        accessToken: data.accessToken,
+        obsId: String(data.observations[0]?.id),
+      };
+    };
+
+    const waitForPendingCount = async (expectedCount: number) => {
+      while (pendingGates.length < expectedCount) {
+        await new Promise<void>((resolve) => {
+          callArrivedWaiters.push(resolve);
+        });
+      }
+      expect(pendingGates.length).toBeGreaterThanOrEqual(expectedCount);
+    };
+
+    // Case 1 & 2: Mutation during 1st AI request AND during 2nd AI request -> 3rd attempt matches 10.8
+    const sMut = await createSession();
+    const mutReq = request(app)
+      .post(`/api/v1/reports/sessions/${sMut.sessionId}/explanations`)
+      .set('x-session-token', sMut.accessToken)
+      .then((res) => res);
+
+    await waitForPendingCount(1);
+    await request(app)
+      .patch(`/api/v1/reports/sessions/${sMut.sessionId}/observations/${sMut.obsId}/confirm`)
+      .set('x-session-token', sMut.accessToken)
+      .send({ rawValue: 10.4, verificationStatus: 'CORRECTED' });
+    pendingGates.shift()?.(); // finish 1st AI request
+
+    await waitForPendingCount(1);
+    await request(app)
+      .patch(`/api/v1/reports/sessions/${sMut.sessionId}/observations/${sMut.obsId}/confirm`)
+      .set('x-session-token', sMut.accessToken)
+      .send({ rawValue: 10.8, verificationStatus: 'CORRECTED' });
+    pendingGates.shift()?.(); // finish 2nd AI request
+
+    await waitForPendingCount(1);
+    pendingGates.shift()?.(); // finish 3rd AI request with no further mutation
+
+    const mutRes = await mutReq;
+    expect(mutRes.status).toBe(200);
+    expect(
+      (
+        mutRes.body as {
+          data: { analysisResults: Array<{ parsedNumericValue: number }> };
+        }
+      ).data.analysisResults[0]?.parsedNumericValue,
+    ).toBe(10.8);
+
+    // Case 3: Consecutive mutations during all 3 attempts -> bounded 409 CONFLICT, no infinite loop
+    const sConflict = await createSession();
+    const conflictReq = request(app)
+      .post(`/api/v1/reports/sessions/${sConflict.sessionId}/explanations`)
+      .set('x-session-token', sConflict.accessToken)
+      .then((res) => res);
+
+    for (const nextVal of [10.2, 10.3, 10.4]) {
+      await waitForPendingCount(1);
+      await request(app)
+        .patch(
+          `/api/v1/reports/sessions/${sConflict.sessionId}/observations/${sConflict.obsId}/confirm`,
+        )
+        .set('x-session-token', sConflict.accessToken)
+        .send({ rawValue: nextVal, verificationStatus: 'CORRECTED' });
+      pendingGates.shift()?.();
+    }
+
+    const conflictRes = await conflictReq;
+    expect(conflictRes.status).toBe(409);
+    expect(conflictRes.body).toMatchObject({
+      error: { code: 'CONFLICT' },
+    });
+
+    // Case 4: Session deletion during generation -> 404 NOT_FOUND, never returns results
+    const sDelete = await createSession();
+    const deleteRaceReq = request(app)
+      .post(`/api/v1/reports/sessions/${sDelete.sessionId}/explanations`)
+      .set('x-session-token', sDelete.accessToken)
+      .then((res) => res);
+    await waitForPendingCount(1);
+    await request(app)
+      .delete(`/api/v1/reports/sessions/${sDelete.sessionId}`)
+      .set('x-session-token', sDelete.accessToken);
+    pendingGates.shift()?.();
+
+    const deleteRaceRes = await deleteRaceReq;
+    expect(deleteRaceRes.status).toBe(404);
+
+    // Case 5: Session expiry during generation -> 404 NOT_FOUND, never returns results
+    const sExpire = await createSession();
+    const expireRaceReq = request(app)
+      .post(`/api/v1/reports/sessions/${sExpire.sessionId}/explanations`)
+      .set('x-session-token', sExpire.accessToken)
+      .then((res) => res);
+    await waitForPendingCount(1);
+    currentNow += 6000; // Advance clock past 5000ms TTL while AI call is awaiting
+    pendingGates.shift()?.();
+
+    const expireRaceRes = await expireRaceReq;
+    expect(expireRaceRes.status).toBe(404);
+
+    sessionStore.dispose();
   });
 });

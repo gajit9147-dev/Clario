@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type SyntheticEvent } from 'react';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Plus } from 'lucide-react';
 import { AlertBanner } from '../components/common/AlertBanner';
 import { ManualEntryRow } from '../components/report/ManualEntryRow';
 import type { ObservationDraftInput } from '../types/api';
@@ -44,6 +44,7 @@ export function ManualEntryPage({
   onSwitchToUpload,
 }: ManualEntryPageProps): ReactElement {
   const [rows, setRows] = useState<ObservationDraftInput[]>([createEmptyRow()]);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Readonly<Record<number, RowValidationErrors>>>({});
 
@@ -68,7 +69,7 @@ export function ManualEntryPage({
     setFormError(null);
   }
 
-  function handleSubmit(event: SyntheticEvent): void {
+  function handleProceedToReview(event: SyntheticEvent): void {
     event.preventDefault();
     const validation = validateManualObservationRows(rows);
     if (!validation.valid) {
@@ -78,10 +79,87 @@ export function ManualEntryPage({
     }
     setFormError(null);
     setRowErrors({});
+    setIsReviewing(true);
+  }
+
+  function handleConfirmAndSubmit(): void {
     void onSubmitRows(rows);
   }
 
   const displayError = formError ?? serverError;
+
+  if (isReviewing) {
+    return (
+      <section className="space-y-6 rounded-3xl border border-[#D7F0E2] bg-white p-6 shadow-xs sm:p-8">
+        <div>
+          <h1 className="font-[var(--font-heading)] text-2xl font-bold text-[#17251F]">
+            Confirm Your Manual Entries
+          </h1>
+          <p className="mt-1.5 text-sm text-[#3C5247]">
+            Verify that each test name, value, unit, and lab reference range matches your printed
+            report before submitting. Missing units or ranges remain blank and will not be invented.
+          </p>
+        </div>
+
+        {serverError !== null && (
+          <AlertBanner variant="error" title="Submission Failed">
+            {serverError}
+          </AlertBanner>
+        )}
+
+        <div className="space-y-3" aria-label="Manual entry confirmation summary">
+          {rows.map((row, idx) => {
+            const trimmedUnit = row.rawUnit.trim();
+            const trimmedRange = row.rawReferenceRange.trim();
+            return (
+              <div
+                key={`${row.rawTestName}-${String(idx)}`}
+                className="rounded-xl border border-[#D7F0E2] bg-[#F8FAF8] p-4"
+              >
+                <p className="font-[var(--font-heading)] text-base font-bold text-[#17251F]">
+                  {row.rawTestName.trim()}
+                </p>
+                <p className="mt-1 text-sm text-[#3C5247]">
+                  Value: <strong className="text-[#17251F]">{row.rawValue.trim()}</strong> • Unit:{' '}
+                  <strong className="text-[#17251F]">
+                    {trimmedUnit.length > 0 ? trimmedUnit : 'Not supplied'}
+                  </strong>{' '}
+                  • Reference Range:{' '}
+                  <strong className="text-[#17251F]">
+                    {trimmedRange.length > 0 ? trimmedRange : 'Not supplied'}
+                  </strong>
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => {
+              setIsReviewing(false);
+            }}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#CBD8D1] bg-white px-4 py-2.5 text-sm font-semibold text-[#17251F] hover:bg-[#F8FAF8] disabled:opacity-50"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to Edit</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleConfirmAndSubmit}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#236B4D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1B543C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#236B4D] disabled:opacity-50"
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span>{isSubmitting ? 'Submitting...' : 'Confirm & Submit'}</span>
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-6 rounded-3xl border border-[#D7F0E2] bg-white p-6 shadow-xs sm:p-8">
@@ -107,7 +185,7 @@ export function ManualEntryPage({
         </AlertBanner>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleProceedToReview} className="space-y-4" noValidate>
         {rows.map((row, index) => (
           <ManualEntryRow
             key={index}
@@ -146,7 +224,7 @@ export function ManualEntryPage({
             disabled={isSubmitting}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#236B4D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1B543C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#236B4D] disabled:opacity-50"
           >
-            <span>{isSubmitting ? 'Submitting...' : 'Analyze & Explain'}</span>
+            <span>Review Entries</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

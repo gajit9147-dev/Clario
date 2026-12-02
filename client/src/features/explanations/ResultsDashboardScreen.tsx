@@ -3,6 +3,7 @@ import { AlertBanner } from '../../components/common/AlertBanner';
 import { PrivacySessionPanel } from '../../components/results/PrivacySessionPanel';
 import { ResultCard } from '../../components/results/ResultCard';
 import type { AnalysisResult, GroundedExplanation, SessionCredentials } from '../../types/api';
+import { matchExplanationsToResults } from '../../utils/explanationMatcher';
 
 export interface ResultsDashboardScreenProps {
   readonly credentials: SessionCredentials | null;
@@ -32,6 +33,8 @@ export function ResultsDashboardScreen({
   const notAssessedCount = analysisResults.filter(
     (r) => r.comparisonStatus === 'NOT_ASSESSED',
   ).length;
+
+  const matchedItems = matchExplanationsToResults(analysisResults, explanations);
 
   return (
     <div className="space-y-6">
@@ -70,8 +73,9 @@ export function ResultsDashboardScreen({
           </div>
           <button
             type="button"
+            disabled={isDeleting}
             onClick={onStartNew}
-            className="self-start rounded-xl border border-[#CBD8D1] bg-[#F8FAF8] px-4 py-2 text-sm font-semibold text-[#17251F] hover:bg-[#D7F0E2]/40"
+            className="self-start rounded-xl border border-[#CBD8D1] bg-[#F8FAF8] px-4 py-2 text-sm font-semibold text-[#17251F] hover:bg-[#D7F0E2]/40 disabled:opacity-50"
           >
             Analyze Another Report
           </button>
@@ -107,11 +111,12 @@ export function ResultsDashboardScreen({
         </AlertBanner>
       ) : (
         <section aria-label="Individual CBC results" className="space-y-4">
-          {analysisResults.map((analysis, idx) => (
+          {matchedItems.map((item, idx) => (
             <ResultCard
-              key={`${analysis.canonicalConceptCode ?? 'unmapped'}-${String(idx)}`}
-              analysis={analysis}
-              explanation={explanations[idx]}
+              key={`${item.analysis.canonicalConceptCode ?? 'unmapped'}-${String(idx)}`}
+              analysis={item.analysis}
+              explanation={item.explanation}
+              unavailableReason={item.unavailableReason}
             />
           ))}
         </section>

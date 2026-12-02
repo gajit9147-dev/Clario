@@ -13,6 +13,8 @@ import {
   validateManualObservationRows,
   validatePdfFile,
 } from '../src/utils/validation';
+import { matchExplanationsToResults } from '../src/utils/explanationMatcher';
+import type { AnalysisResult, GroundedExplanation } from '../src/types/api';
 
 afterEach(() => {
   cleanup();
@@ -338,17 +340,21 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     fireEvent.click(screen.getByRole('button', { name: /Remove observation 2/i }));
 
     // Submit empty -> validation error
-    fireEvent.click(screen.getByRole('button', { name: /Analyze & Explain/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
     expect(screen.getAllByRole('alert')[0]?.textContent).toMatch(/Please fix the highlighted/);
 
-    // Fill valid row and submit
+    // Fill valid row, review confirmation step, and submit
     fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Hemoglobin' } });
     fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '11.2' } });
     fireEvent.change(screen.getByLabelText(/^Unit$/i), { target: { value: 'g/dL' } });
     fireEvent.change(screen.getByLabelText(/Lab Reference Range/i), {
       target: { value: '12.0 - 16.0' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Analyze & Explain/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    expect(screen.getByText(/Confirm Your Manual Entries/i)).toBeTruthy();
+    expect(screen.getByText('11.2')).toBeTruthy();
+    expect(screen.getByText('12.0 - 16.0')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
 
     // Results Dashboard preserves both BELOW_RANGE and NOT_ASSESSED
     await waitFor(() => {
@@ -362,7 +368,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     // Delete session calls backend and shows confirmation only after backend returns deleted: true
     fireEvent.click(screen.getByRole('button', { name: /Delete Report Session/i }));
     await waitFor(() => {
-      expect(screen.getByText(/permanently deleted from the server/i)).toBeTruthy();
+      expect(screen.getByText(/removed from temporary application memory/i)).toBeTruthy();
     });
     expect(deleteSpy).toHaveBeenCalledTimes(1);
     expect(localStorageSpy).not.toHaveBeenCalled();
@@ -476,10 +482,425 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
     fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'HGB' } });
     fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '13' } });
-    fireEvent.click(screen.getByRole('button', { name: /Analyze & Explain/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    expect(screen.getAllByText('Not supplied').length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/No Observations Returned/i)).toBeTruthy();
     });
+  });
+
+  it('supports editing back from manual confirmation without inventing missing fields', async () => {
+    const createManualSpy = vi.fn<ClarioApiClient['createManualSession']>().mockResolvedValue({
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      accessToken: 'tok-secret-in-memory',
+      createdAt: '2026-12-02T12:00:00.000Z',
+      updatedAt: '2026-12-02T12:00:00.000Z',
+      expiresAt: '2026-12-02T12:30:00.000Z',
+      observations: [],
+      normalized: [],
+    });
+    const client = makeMockClient({ createManualSession: createManualSpy });
+
+    render(<App apiClient={client} />);
+    fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
+    fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Platelets' } });
+    fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '240' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    expect(screen.getByText(/Confirm Your Manual Entries/i)).toBeTruthy();
+    expect(screen.getAllByText('Not supplied')).toHaveLength(2);
+    expect(createManualSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Back to Edit/i }));
+    expect(screen.getByLabelText<HTMLInputElement>(/CBC Test Name/i).value).toBe('Platelets');
+    expect(screen.getByLabelText<HTMLInputElement>(/Result Value/i).value).toBe('240');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Unit$/i).value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>(/Lab Reference Range/i).value).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
+
+    await waitFor(() => {
+      expect(createManualSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(createManualSpy).toHaveBeenCalledWith([
+      {
+        rawTestName: 'Platelets',
+        rawValue: '240',
+        rawUnit: '',
+        rawReferenceRange: '',
+      },
+    ]);
+  });
+
+  it('requires confirmation on Start Over, handles failed and expired deletion safely, and never claims unverified deletion', async () => {
+    const deleteSpy = vi
+      .fn<ClarioApiClient['deleteSession']>()
+      .mockRejectedValueOnce(
+        new ApiClientError({
+          message: 'Server temporarily unavailable',
+          statusCode: 503,
+          code: 'SERVICE_UNAVAILABLE',
+        }),
+      )
+      .mockResolvedValueOnce({
+        deleted: true,
+        sessionId: '11111111-1111-4111-8111-111111111111',
+      });
+
+    const client = makeMockClient({ deleteSession: deleteSpy });
+    render(<App apiClient={client} />);
+
+    // Enter manual data and open results
+    fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
+    fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Hemoglobin' } });
+    fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '11.2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/CBC Report Summary/i)).toBeTruthy();
+    });
+
+    // Clicking Start Over opens explicit confirmation; Cancel preserves active session
+    fireEvent.click(screen.getByRole('button', { name: /Start Over/i }));
+    expect(screen.getByRole('dialog', { name: /Confirm starting over/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    expect(screen.queryByRole('dialog', { name: /Confirm starting over/i })).toBeNull();
+    expect(deleteSpy).not.toHaveBeenCalled();
+
+    // Privacy panel deletion failure shows error and does NOT claim session deletion
+    fireEvent.click(screen.getByRole('button', { name: /Delete Report Session/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Session removal could not be confirmed by the backend/i),
+      ).toBeTruthy();
+    });
+    expect(screen.queryByText(/removed from temporary application memory/i)).toBeNull();
+
+    // Confirming Start Over deletes active session cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Start Over/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Remove Session/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Medical reports, made understandable\./i)).toBeTruthy();
+    });
+    expect(deleteSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('handles expired session deletion safely on Start Over', async () => {
+    const expiredDeleteSpy = vi.fn<ClarioApiClient['deleteSession']>().mockRejectedValue(
+      new ApiClientError({
+        message: 'Your temporary report session has expired or was already deleted.',
+        statusCode: 404,
+        code: 'NOT_FOUND',
+        isSessionExpired: true,
+      }),
+    );
+    const client = makeMockClient({ deleteSession: expiredDeleteSpy });
+    render(<App apiClient={client} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
+    fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Hemoglobin' } });
+    fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '11.2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/CBC Report Summary/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Start Over/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Remove Session/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Medical reports, made understandable\./i)).toBeTruthy();
+    });
+    expect(expiredDeleteSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/has expired or was already deleted/i)).toBeTruthy();
+  });
+
+  it('uses extended timeout for explanation generation and avoids duplicate runAnalysis on retry', async () => {
+    const timeoutValues: number[] = [];
+    const realSetTimeout = globalThis.setTimeout;
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      handler: TimerHandler,
+      timeout?: number,
+      ...args: unknown[]
+    ) => {
+      if (typeof timeout === 'number') {
+        timeoutValues.push(timeout);
+      }
+      return realSetTimeout(handler, timeout, ...args);
+    }) as typeof setTimeout);
+
+    const apiClient = createClarioApiClient({
+      fetchFn: vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              data: { sessionId: '11111111-1111-4111-8111-111111111111', results: [] },
+              meta: { requestId: 'r1' },
+            }),
+            { status: 200 },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              data: {
+                sessionId: '11111111-1111-4111-8111-111111111111',
+                analysisResults: [],
+                explanations: [],
+              },
+              meta: { requestId: 'r2' },
+            }),
+            { status: 200 },
+          ),
+        ),
+    });
+
+    await apiClient.runAnalysis({
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      accessToken: 'tok',
+      expiresAt: '2026-12-02T12:30:00.000Z',
+    });
+    await apiClient.generateExplanations({
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      accessToken: 'tok',
+      expiresAt: '2026-12-02T12:30:00.000Z',
+    });
+    setTimeoutSpy.mockRestore();
+
+    expect(timeoutValues).toContain(25_000);
+    expect(timeoutValues).toContain(60_000);
+
+    const runAnalysisSpy = vi.fn<ClarioApiClient['runAnalysis']>().mockResolvedValue({
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      results: [
+        {
+          canonicalConceptCode: 'HGB',
+          medicalName: 'Hemoglobin',
+          originalValue: '11.2',
+          originalUnit: 'g/dL',
+          parsedNumericValue: 11.2,
+          normalizedUnit: 'g/dL',
+          originalReferenceRangeText: '12.0 - 16.0',
+          parsedRangeBounds: null,
+          comparisonStatus: 'BELOW_RANGE',
+          assessmentReason: 'Value (11.2) is below the inclusive lower bound (12)',
+          verificationStatus: 'CONFIRMED',
+        },
+      ],
+    });
+    const generateExplanationsSpy = vi
+      .fn<ClarioApiClient['generateExplanations']>()
+      .mockRejectedValueOnce(
+        new ApiClientError({
+          message: 'The request timed out before the server responded. Please try again.',
+          statusCode: 504,
+          code: 'TIMEOUT',
+        }),
+      )
+      .mockResolvedValueOnce({
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        analysisResults: [
+          {
+            canonicalConceptCode: 'HGB',
+            medicalName: 'Hemoglobin',
+            originalValue: '11.2',
+            originalUnit: 'g/dL',
+            parsedNumericValue: 11.2,
+            normalizedUnit: 'g/dL',
+            originalReferenceRangeText: '12.0 - 16.0',
+            parsedRangeBounds: null,
+            comparisonStatus: 'BELOW_RANGE',
+            assessmentReason: 'Value (11.2) is below the inclusive lower bound (12)',
+            verificationStatus: 'CONFIRMED',
+          },
+        ],
+        explanations: [
+          {
+            conceptCode: 'HGB',
+            medicalName: 'Hemoglobin',
+            simpleExplanation: 'Hemoglobin carries oxygen in red blood cells.',
+            measurementMeaning: 'Measures hemoglobin concentration.',
+            comparisonStatus: 'BELOW_RANGE',
+            comparisonExplanation:
+              'Deterministic comparison status: BELOW_RANGE. Value (11.2) is below the inclusive lower bound (12).',
+            limitations: ['A single laboratory result cannot establish a diagnosis.'],
+            doctorQuestions: ['What could influence this Hemoglobin result?'],
+            chunkIds: ['chunk:cbc:HGB:overview'],
+            sourceIds: ['src:medlineplus:cbc'],
+            sources: [
+              {
+                id: 'src:medlineplus:cbc',
+                name: 'MedlinePlus — CBC',
+                url: 'https://medlineplus.gov/lab-tests/complete-blood-count-cbc/',
+                reviewStatus: 'APPROVED',
+              },
+            ],
+            groundingStatus: 'GROUNDED_APPROVED_KNOWLEDGE',
+            promptVersion: 'cbc-explanation-v1.1.0',
+          },
+        ],
+      });
+
+    const retryClient = makeMockClient({
+      runAnalysis: runAnalysisSpy,
+      generateExplanations: generateExplanationsSpy,
+    });
+    render(<App apiClient={retryClient} />);
+    fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
+    fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Hemoglobin' } });
+    fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '11.2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Processing Interrupted/i)).toBeTruthy();
+    });
+    expect(runAnalysisSpy).toHaveBeenCalledTimes(1);
+    expect(generateExplanationsSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Retry Processing/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/CBC Report Summary/i)).toBeTruthy();
+    });
+    expect(runAnalysisSpy).toHaveBeenCalledTimes(1);
+    expect(generateExplanationsSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Result-Explanation Deterministic Matching', () => {
+  const makeResult = (
+    conceptCode: string | null,
+    comparisonStatus: AnalysisResult['comparisonStatus'],
+  ): AnalysisResult => ({
+    canonicalConceptCode: conceptCode,
+    medicalName: conceptCode ?? 'Unknown',
+    originalValue: '11.2',
+    originalUnit: 'g/dL',
+    parsedNumericValue: 11.2,
+    normalizedUnit: 'g/dL',
+    originalReferenceRangeText: '12.0 - 16.0',
+    parsedRangeBounds: null,
+    comparisonStatus,
+    assessmentReason: 'Deterministic assessment reason.',
+    verificationStatus: 'CONFIRMED',
+  });
+
+  const makeExplanation = (
+    conceptCode: string,
+    comparisonStatus: GroundedExplanation['comparisonStatus'],
+    simpleExplanation: string,
+  ): GroundedExplanation => ({
+    conceptCode,
+    medicalName: conceptCode,
+    simpleExplanation,
+    measurementMeaning: `Meaning for ${conceptCode}`,
+    comparisonStatus,
+    comparisonExplanation: `Status: ${comparisonStatus}`,
+    limitations: ['Limitation'],
+    doctorQuestions: ['Question?'],
+    chunkIds: ['chunk:1'],
+    sourceIds: ['src:1'],
+    sources: [],
+    groundingStatus: 'GROUNDED_APPROVED_KNOWLEDGE',
+    promptVersion: 'v1',
+  });
+
+  it('matches reordered explanations by conceptCode and comparisonStatus without index reliance', () => {
+    const results = [makeResult('HGB', 'BELOW_RANGE'), makeResult('WBC', 'WITHIN_RANGE')];
+    const reordered = [
+      makeExplanation('WBC', 'WITHIN_RANGE', 'White blood cell explanation'),
+      makeExplanation('HGB', 'BELOW_RANGE', 'Hemoglobin explanation'),
+    ];
+
+    const matched = matchExplanationsToResults(results, reordered);
+    expect(matched[0]?.explanation?.simpleExplanation).toBe('Hemoglobin explanation');
+    expect(matched[1]?.explanation?.simpleExplanation).toBe('White blood cell explanation');
+    expect(matched[0]?.unavailableReason).toBeNull();
+    expect(matched[1]?.unavailableReason).toBeNull();
+  });
+
+  it('shows a safe unavailable state when explanations are missing or duplicated', () => {
+    const results = [
+      makeResult('HGB', 'BELOW_RANGE'),
+      makeResult('MCV', 'NOT_ASSESSED'),
+      makeResult('PLT', 'WITHIN_RANGE'),
+    ];
+    const explanations = [
+      makeExplanation('HGB', 'BELOW_RANGE', 'HGB 1'),
+      makeExplanation('HGB', 'BELOW_RANGE', 'HGB duplicate'),
+      // MCV missing; PLT unique match
+      makeExplanation('PLT', 'WITHIN_RANGE', 'Platelets explanation'),
+    ];
+
+    const matched = matchExplanationsToResults(results, explanations);
+    expect(matched[0]?.explanation).toBeUndefined();
+    expect(matched[0]?.unavailableReason).toMatch(/Ambiguous or duplicate explanations/i);
+
+    expect(matched[1]?.explanation).toBeUndefined();
+    expect(matched[1]?.unavailableReason).toMatch(/No matching explanation was returned/i);
+
+    expect(matched[2]?.explanation?.simpleExplanation).toBe('Platelets explanation');
+    expect(matched[2]?.unavailableReason).toBeNull();
+  });
+
+  it('renders safe fallback in UI when explanation is missing or ambiguous rather than showing another test', async () => {
+    const duplicateClient = makeMockClient({
+      generateExplanations: vi.fn().mockResolvedValue({
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        analysisResults: [
+          {
+            canonicalConceptCode: 'HGB',
+            medicalName: 'Hemoglobin',
+            originalValue: '11.2',
+            originalUnit: 'g/dL',
+            parsedNumericValue: 11.2,
+            normalizedUnit: 'g/dL',
+            originalReferenceRangeText: '12.0 - 16.0',
+            parsedRangeBounds: null,
+            comparisonStatus: 'BELOW_RANGE',
+            assessmentReason: 'Value (11.2) is below the inclusive lower bound (12)',
+            verificationStatus: 'CONFIRMED',
+          },
+          {
+            canonicalConceptCode: 'MCV',
+            medicalName: 'Mean Corpuscular Volume',
+            originalValue: '88',
+            originalUnit: null,
+            parsedNumericValue: 88,
+            normalizedUnit: null,
+            originalReferenceRangeText: null,
+            parsedRangeBounds: null,
+            comparisonStatus: 'NOT_ASSESSED',
+            assessmentReason: 'Result unit is missing',
+            verificationStatus: 'CONFIRMED',
+          },
+        ],
+        explanations: [
+          makeExplanation('HGB', 'BELOW_RANGE', 'Duplicate HGB 1'),
+          makeExplanation('HGB', 'BELOW_RANGE', 'Duplicate HGB 2'),
+        ],
+      }),
+    });
+
+    render(<App apiClient={duplicateClient} />);
+    fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
+    fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Hemoglobin' } });
+    fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '11.2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/CBC Report Summary/i)).toBeTruthy();
+    });
+
+    expect(screen.getAllByText(/Educational explanation unavailable/i)).toHaveLength(2);
+    expect(screen.queryByText('Duplicate HGB 1')).toBeNull();
+    expect(screen.queryByText('Duplicate HGB 2')).toBeNull();
   });
 });

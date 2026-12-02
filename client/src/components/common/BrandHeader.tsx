@@ -4,13 +4,21 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 export interface BrandHeaderProps {
   readonly showBackHome: boolean;
   readonly hasActiveSession: boolean;
-  readonly onGoHome: () => void;
+  readonly isBusy: boolean;
+  readonly startOverConfirmOpen: boolean;
+  readonly onRequestStartOver: () => void;
+  readonly onConfirmStartOver: () => void;
+  readonly onCancelStartOver: () => void;
 }
 
 export function BrandHeader({
   showBackHome,
   hasActiveSession,
-  onGoHome,
+  isBusy,
+  startOverConfirmOpen,
+  onRequestStartOver,
+  onConfirmStartOver,
+  onCancelStartOver,
 }: BrandHeaderProps): ReactElement {
   return (
     <header className="border-b border-[#D7F0E2] bg-white/95 backdrop-blur-sm">
@@ -36,8 +44,9 @@ export function BrandHeader({
           {showBackHome && (
             <button
               type="button"
-              onClick={onGoHome}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm font-medium text-[#17251F] transition hover:bg-[#F8FAF8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#236B4D]"
+              disabled={isBusy}
+              onClick={onRequestStartOver}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm font-medium text-[#17251F] transition hover:bg-[#F8FAF8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#236B4D] disabled:opacity-50"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Start Over</span>
@@ -45,6 +54,39 @@ export function BrandHeader({
           )}
         </div>
       </div>
+
+      {startOverConfirmOpen && (
+        <div
+          role="dialog"
+          aria-label="Confirm starting over"
+          className="border-t border-amber-200 bg-amber-50 px-4 py-3 sm:px-6"
+        >
+          <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs font-medium text-amber-950 sm:text-sm">
+              You have an active temporary report session. Confirm to remove this session from
+              application memory and start over.
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onConfirmStartOver}
+                className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+              >
+                {isBusy ? 'Removing Session...' : 'Confirm & Remove Session'}
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onCancelStartOver}
+                className="rounded-lg border border-[#CBD8D1] bg-white px-3 py-1.5 text-xs font-medium text-[#17251F] hover:bg-[#F8FAF8] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

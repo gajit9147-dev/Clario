@@ -64,25 +64,30 @@ export interface ClarioApiClient {
 export interface ApiClientConfig {
   readonly baseUrl?: string;
   readonly timeoutMs?: number;
+  readonly longOperationTimeoutMs?: number;
   readonly fetchFn?: typeof fetch;
 }
 
 const DEFAULT_TIMEOUT_MS = 25_000;
+const DEFAULT_LONG_OPERATION_TIMEOUT_MS = 60_000;
 
 export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiClient {
   const baseUrl = config.baseUrl ?? '/api/v1';
-  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const defaultTimeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const longOperationTimeoutMs =
+    config.longOperationTimeoutMs ?? config.timeoutMs ?? DEFAULT_LONG_OPERATION_TIMEOUT_MS;
   const fetchImpl = config.fetchFn ?? fetch;
 
   async function requestValidated<T extends z.ZodTypeAny>(
     path: string,
     init: RequestInit,
     dataSchema: T,
+    requestTimeoutMs: number = defaultTimeoutMs,
   ): Promise<z.infer<T>> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       controller.abort();
-    }, timeoutMs);
+    }, requestTimeoutMs);
 
     try {
       const response = await fetchImpl(`${baseUrl}${path}`, {
@@ -198,6 +203,7 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
           body: formData,
         },
         uploadPdfSessionDataSchema,
+        longOperationTimeoutMs,
       );
     },
 
@@ -254,6 +260,7 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
           },
         },
         explanationsResponseDataSchema,
+        longOperationTimeoutMs,
       );
     },
 

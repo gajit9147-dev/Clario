@@ -24,7 +24,13 @@ export function App({ apiClient }: AppProps): ReactElement {
       <BrandHeader
         showBackHome={state.screen !== 'landing'}
         hasActiveSession={state.credentials !== null}
-        onGoHome={workflow.resetToHome}
+        isBusy={state.isBusy}
+        startOverConfirmOpen={state.startOverConfirmOpen}
+        onRequestStartOver={workflow.requestStartOver}
+        onConfirmStartOver={() => {
+          void workflow.confirmStartOverAndDelete();
+        }}
+        onCancelStartOver={workflow.cancelStartOver}
       />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
@@ -84,7 +90,7 @@ export function App({ apiClient }: AppProps): ReactElement {
             onRetry={() => {
               void workflow.processReviewedSession();
             }}
-            onReturnHome={workflow.resetToHome}
+            onReturnHome={workflow.requestStartOver}
           />
         )}
 
@@ -99,7 +105,7 @@ export function App({ apiClient }: AppProps): ReactElement {
             onDeleteSession={() => {
               void workflow.deleteCurrentSession();
             }}
-            onStartNew={workflow.resetToHome}
+            onStartNew={workflow.requestStartOver}
           />
         )}
       </main>

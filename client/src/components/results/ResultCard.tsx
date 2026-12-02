@@ -6,9 +6,14 @@ import { StatusBadge } from '../common/StatusBadge';
 export interface ResultCardProps {
   readonly analysis: AnalysisResult;
   readonly explanation: GroundedExplanation | undefined;
+  readonly unavailableReason?: string | null;
 }
 
-export function ResultCard({ analysis, explanation }: ResultCardProps): ReactElement {
+export function ResultCard({
+  analysis,
+  explanation,
+  unavailableReason,
+}: ResultCardProps): ReactElement {
   const title = analysis.medicalName ?? explanation?.medicalName ?? 'Unmapped Laboratory Test';
   const code = analysis.canonicalConceptCode ?? explanation?.conceptCode ?? null;
   const formattedValue =
@@ -60,7 +65,7 @@ export function ResultCard({ analysis, explanation }: ResultCardProps): ReactEle
           <p className="mt-1">{explanation?.comparisonExplanation ?? analysis.assessmentReason}</p>
         </div>
 
-        {explanation !== undefined && (
+        {explanation !== undefined ? (
           <>
             <div>
               <h4 className="font-[var(--font-heading)] text-xs font-bold tracking-wide text-[#236B4D] uppercase">
@@ -130,6 +135,14 @@ export function ResultCard({ analysis, explanation }: ResultCardProps): ReactEle
               )}
             </div>
           </>
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-800">
+            <p className="font-semibold">Educational explanation unavailable</p>
+            <p className="mt-1">
+              {unavailableReason ??
+                'A verified matching explanation could not be attached to this observation.'}
+            </p>
+          </div>
         )}
       </div>
     </article>

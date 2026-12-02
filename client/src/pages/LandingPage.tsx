@@ -75,8 +75,9 @@ export function LandingPage({
             Temporary & Private
           </h2>
           <p className="mt-1.5 text-sm text-[#3C5247]">
-            Report data is kept only in short-lived session memory, never in browser{' '}
-            <code>localStorage</code>, and can be deleted immediately at any time.
+            Report data is kept only in temporary application memory—never in browser{' '}
+            <code>localStorage</code>—and you can remove an active session from app memory at any
+            time.
           </p>
         </div>
 

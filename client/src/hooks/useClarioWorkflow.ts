@@ -29,10 +29,12 @@ export interface ClarioWorkflowState {
   readonly normalized: readonly NormalizedObservation[];
   readonly uploadWarnings: readonly string[];
   readonly analysisResults: readonly AnalysisResult[];
+  readonly analysisCompletedForSession: boolean;
   readonly explanations: readonly GroundedExplanation[];
   readonly errorMessage: string | null;
   readonly sessionExpiredNotice: string | null;
   readonly deletionConfirmedMessage: string | null;
+  readonly startOverConfirmOpen: boolean;
   readonly isBusy: boolean;
 }
 
@@ -44,10 +46,12 @@ const INITIAL_STATE: ClarioWorkflowState = {
   normalized: [],
   uploadWarnings: [],
   analysisResults: [],
+  analysisCompletedForSession: false,
   explanations: [],
   errorMessage: null,
   sessionExpiredNotice: null,
   deletionConfirmedMessage: null,
+  startOverConfirmOpen: false,
   isBusy: false,
 };
 
@@ -73,31 +77,92 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
       screen,
       errorMessage: null,
       deletionConfirmedMessage: null,
+      startOverConfirmOpen: false,
     }));
   }, []);
 
-  const resetToHome = useCallback(() => {
-    setState(INITIAL_STATE);
+  const requestStartOver = useCallback(() => {
+    setState((prev) => {
+      if (prev.isBusy) {
+        return prev;
+      }
+      if (prev.credentials === null) {
+        return INITIAL_STATE;
+      }
+      return {
+        ...prev,
+        startOverConfirmOpen: true,
+        errorMessage: null,
+      };
+    });
   }, []);
 
+  const cancelStartOver = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      startOverConfirmOpen: false,
+    }));
+  }, []);
+
+  const confirmStartOverAndDelete = useCallback(async () => {
+    const activeCredentials = state.credentials;
+    if (activeCredentials === null) {
+      setState(INITIAL_STATE);
+      return;
+    }
+
+    setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
+    try {
+      await apiClient.deleteSession(activeCredentials);
+      setState({
+        ...INITIAL_STATE,
+        screen: 'landing',
+        deletionConfirmedMessage:
+          'Your active report session has been removed from temporary application memory.',
+      });
+    } catch (err) {
+      const { message, expired } = toFriendlyError(err);
+      if (expired) {
+        setState({
+          ...INITIAL_STATE,
+          screen: 'landing',
+          sessionExpiredNotice: message,
+        });
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        startOverConfirmOpen: false,
+        errorMessage: `Unable to confirm session removal from application memory: ${message}`,
+        isBusy: false,
+      }));
+    }
+  }, [apiClient, state.credentials]);
+
   const runAnalysisAndExplanations = useCallback(
-    async (credentials: SessionCredentials) => {
+    async (credentials: SessionCredentials, skipAnalysisIfAlreadyCompleted: boolean) => {
       setState((prev) => ({
         ...prev,
         screen: 'processing',
-        processingStage: 'RUNNING_ANALYSIS',
+        processingStage: skipAnalysisIfAlreadyCompleted
+          ? 'GENERATING_EXPLANATIONS'
+          : 'RUNNING_ANALYSIS',
         errorMessage: null,
         sessionExpiredNotice: null,
+        startOverConfirmOpen: false,
         isBusy: true,
       }));
 
       try {
-        const analysisData = await apiClient.runAnalysis(credentials);
-        setState((prev) => ({
-          ...prev,
-          analysisResults: analysisData.results,
-          processingStage: 'GENERATING_EXPLANATIONS',
-        }));
+        if (!skipAnalysisIfAlreadyCompleted) {
+          const analysisData = await apiClient.runAnalysis(credentials);
+          setState((prev) => ({
+            ...prev,
+            analysisResults: analysisData.results,
+            analysisCompletedForSession: true,
+            processingStage: 'GENERATING_EXPLANATIONS',
+          }));
+        }
 
         const explanationsData = await apiClient.generateExplanations(credentials);
         setState((prev) => ({
@@ -105,6 +170,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           screen: 'results',
           processingStage: 'COMPLETED',
           analysisResults: explanationsData.analysisResults,
+          analysisCompletedForSession: true,
           explanations: explanationsData.explanations,
           isBusy: false,
         }));
@@ -117,6 +183,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           errorMessage: message,
           sessionExpiredNotice: expired ? message : prev.sessionExpiredNotice,
           credentials: expired ? null : prev.credentials,
+          analysisCompletedForSession: expired ? false : prev.analysisCompletedForSession,
           isBusy: false,
         }));
       }
@@ -132,6 +199,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         errorMessage: null,
         deletionConfirmedMessage: null,
         sessionExpiredNotice: null,
+        startOverConfirmOpen: false,
         isBusy: true,
       }));
 
@@ -150,6 +218,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           normalized: created.normalized,
           uploadWarnings: created.warnings,
           analysisResults: [],
+          analysisCompletedForSession: false,
           explanations: [],
           isBusy: false,
         }));
@@ -175,6 +244,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         errorMessage: null,
         deletionConfirmedMessage: null,
         sessionExpiredNotice: null,
+        startOverConfirmOpen: false,
         isBusy: true,
       }));
 
@@ -191,8 +261,9 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           observations: created.observations,
           normalized: created.normalized,
           uploadWarnings: [],
+          analysisCompletedForSession: false,
         }));
-        await runAnalysisAndExplanations(credentials);
+        await runAnalysisAndExplanations(credentials, false);
       } catch (err) {
         const { message } = toFriendlyError(err);
         setState((prev) => ({
@@ -218,7 +289,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
       },
     ) => {
-      if (state.credentials === null) {
+      if (state.credentials === null || state.isBusy) {
         return;
       }
 
@@ -229,6 +300,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           ...prev,
           observations: updated.observations,
           normalized: updated.normalized,
+          analysisCompletedForSession: false,
           isBusy: false,
         }));
       } catch (err) {
@@ -238,16 +310,17 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           errorMessage: message,
           sessionExpiredNotice: expired ? message : prev.sessionExpiredNotice,
           credentials: expired ? null : prev.credentials,
+          analysisCompletedForSession: false,
           isBusy: false,
         }));
       }
     },
-    [apiClient, state.credentials],
+    [apiClient, state.credentials, state.isBusy],
   );
 
   const addObservationToSession = useCallback(
     async (row: ObservationDraftInput) => {
-      if (state.credentials === null) {
+      if (state.credentials === null || state.isBusy) {
         return;
       }
 
@@ -258,6 +331,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           ...prev,
           observations: updated.observations,
           normalized: updated.normalized,
+          analysisCompletedForSession: false,
           isBusy: false,
         }));
       } catch (err) {
@@ -267,22 +341,28 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           errorMessage: message,
           sessionExpiredNotice: expired ? message : prev.sessionExpiredNotice,
           credentials: expired ? null : prev.credentials,
+          analysisCompletedForSession: false,
           isBusy: false,
         }));
       }
     },
-    [apiClient, state.credentials],
+    [apiClient, state.credentials, state.isBusy],
   );
 
   const processReviewedSession = useCallback(async () => {
-    if (state.credentials === null) {
+    if (state.credentials === null || state.isBusy) {
       return;
     }
-    await runAnalysisAndExplanations(state.credentials);
-  }, [runAnalysisAndExplanations, state.credentials]);
+    await runAnalysisAndExplanations(state.credentials, state.analysisCompletedForSession);
+  }, [
+    runAnalysisAndExplanations,
+    state.analysisCompletedForSession,
+    state.credentials,
+    state.isBusy,
+  ]);
 
   const deleteCurrentSession = useCallback(async () => {
-    if (state.credentials === null) {
+    if (state.credentials === null || state.isBusy) {
       return;
     }
 
@@ -293,24 +373,28 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         ...INITIAL_STATE,
         screen: 'landing',
         deletionConfirmedMessage:
-          'Your temporary report session has been permanently deleted from the server.',
+          'Your active report session has been removed from temporary application memory.',
       });
     } catch (err) {
       const { message, expired } = toFriendlyError(err);
       setState((prev) => ({
         ...prev,
-        errorMessage: message,
+        errorMessage: expired
+          ? message
+          : `Session removal could not be confirmed by the backend: ${message}`,
         sessionExpiredNotice: expired ? message : prev.sessionExpiredNotice,
         credentials: expired ? null : prev.credentials,
         isBusy: false,
       }));
     }
-  }, [apiClient, state.credentials]);
+  }, [apiClient, state.credentials, state.isBusy]);
 
   return {
     state,
     navigateTo,
-    resetToHome,
+    requestStartOver,
+    cancelStartOver,
+    confirmStartOverAndDelete,
     uploadPdf,
     submitManualObservations,
     confirmOrEditObservation,

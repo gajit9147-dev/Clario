@@ -1,0 +1,45 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(currentDir, '..', '..', '..');
+
+dotenv.config({ path: path.join(repoRoot, '.env') });
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  CORS_ORIGIN: z
+    .string()
+    .trim()
+    .min(1, 'CORS_ORIGIN must not be empty')
+    .default('http://localhost:5173'),
+  LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
+  KNOWLEDGE_DATA_DIR: z.string().trim().min(1).default('knowledge'),
+});
+
+export type EnvConfig = z.infer<typeof envSchema> & {
+  resolvedKnowledgeDir: string;
+};
+
+export function loadEnvConfig(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
+  const parsed = envSchema.safeParse(rawEnv);
+  if (!parsed.success) {
+    const formatted = parsed.error.issues
+      .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${formatted}`);
+  }
+
+  const data = parsed.data;
+  const resolvedKnowledgeDir = path.isAbsolute(data.KNOWLEDGE_DATA_DIR)
+    ? data.KNOWLEDGE_DATA_DIR
+    : path.resolve(repoRoot, data.KNOWLEDGE_DATA_DIR);
+
+  return {
+    ...data,
+    resolvedKnowledgeDir,
+  };
+}

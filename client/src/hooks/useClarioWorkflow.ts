@@ -57,6 +57,13 @@ const INITIAL_STATE: ClarioWorkflowState = {
 
 function toFriendlyError(err: unknown): { message: string; expired: boolean } {
   if (err instanceof ApiClientError) {
+    if (err.code === 'TIMEOUT') {
+      return {
+        message:
+          'The request timed out while waiting for the server response. Server processing may still be completing—click Retry Processing to check safely without restarting duplicate work.',
+        expired: false,
+      };
+    }
     return {
       message: err.message,
       expired: err.isSessionExpired,
@@ -288,9 +295,9 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         rawReferenceRange?: string | null;
         verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
       },
-    ) => {
+    ): Promise<boolean> => {
       if (state.credentials === null || state.isBusy) {
-        return;
+        return false;
       }
 
       setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
@@ -303,6 +310,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           analysisCompletedForSession: false,
           isBusy: false,
         }));
+        return true;
       } catch (err) {
         const { message, expired } = toFriendlyError(err);
         setState((prev) => ({
@@ -313,15 +321,16 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           analysisCompletedForSession: false,
           isBusy: false,
         }));
+        return false;
       }
     },
     [apiClient, state.credentials, state.isBusy],
   );
 
   const addObservationToSession = useCallback(
-    async (row: ObservationDraftInput) => {
+    async (row: ObservationDraftInput): Promise<boolean> => {
       if (state.credentials === null || state.isBusy) {
-        return;
+        return false;
       }
 
       setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
@@ -334,6 +343,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           analysisCompletedForSession: false,
           isBusy: false,
         }));
+        return true;
       } catch (err) {
         const { message, expired } = toFriendlyError(err);
         setState((prev) => ({
@@ -344,6 +354,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           analysisCompletedForSession: false,
           isBusy: false,
         }));
+        return false;
       }
     },
     [apiClient, state.credentials, state.isBusy],

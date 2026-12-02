@@ -6,82 +6,111 @@ export interface MatchedAnalysisExplanation {
   readonly unavailableReason: string | null;
 }
 
-function buildMatchKey(
-  conceptCode: string | null,
-  status: AnalysisResult['comparisonStatus'],
-): string | null {
-  if (conceptCode === null || conceptCode.trim().length === 0) {
+function normalizeObservationId(observationId: string | undefined): string | null {
+  if (observationId === undefined) {
     return null;
   }
-  return `${conceptCode.trim().toUpperCase()}::${status}`;
+  const trimmed = observationId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function explanationMatchesAnalysisMetadata(
+  analysis: AnalysisResult,
+  explanation: GroundedExplanation,
+): boolean {
+  if (explanation.comparisonStatus !== analysis.comparisonStatus) {
+    return false;
+  }
+
+  const analysisConcept = analysis.canonicalConceptCode?.trim().toUpperCase() ?? null;
+  const explanationConcept = explanation.conceptCode.trim().toUpperCase();
+  if (analysisConcept !== null && explanationConcept !== analysisConcept) {
+    return false;
+  }
+  if (analysisConcept === null && explanationConcept !== 'UNKNOWN') {
+    return false;
+  }
+
+  return true;
 }
 
 export function matchExplanationsToResults(
   analysisResults: readonly AnalysisResult[],
   explanations: readonly GroundedExplanation[],
 ): readonly MatchedAnalysisExplanation[] {
-  const resultCounts = new Map<string, number>();
+  const analysisIdCounts = new Map<string, number>();
   for (const result of analysisResults) {
-    const key = buildMatchKey(result.canonicalConceptCode, result.comparisonStatus);
-    if (key !== null) {
-      resultCounts.set(key, (resultCounts.get(key) ?? 0) + 1);
+    const id = normalizeObservationId(result.observationId);
+    if (id !== null) {
+      analysisIdCounts.set(id, (analysisIdCounts.get(id) ?? 0) + 1);
     }
   }
 
-  const explanationsByKey = new Map<string, GroundedExplanation[]>();
+  const explanationsByObservationId = new Map<string, GroundedExplanation[]>();
   for (const explanation of explanations) {
-    const key = buildMatchKey(explanation.conceptCode, explanation.comparisonStatus);
-    if (key !== null) {
-      const bucket = explanationsByKey.get(key) ?? [];
+    const id = normalizeObservationId(explanation.observationId);
+    if (id !== null) {
+      const bucket = explanationsByObservationId.get(id) ?? [];
       bucket.push(explanation);
-      explanationsByKey.set(key, bucket);
+      explanationsByObservationId.set(id, bucket);
     }
   }
-
-  const consumedIndexes = new Map<string, number>();
 
   return analysisResults.map((analysis) => {
-    const key = buildMatchKey(analysis.canonicalConceptCode, analysis.comparisonStatus);
-    if (key === null) {
+    const observationId = normalizeObservationId(analysis.observationId);
+    if (observationId === null) {
       return {
         analysis,
         explanation: undefined,
         unavailableReason:
-          'No canonical CBC concept was matched for this observation, so an educational explanation is unavailable.',
+          'Observation identifier is missing, so no educational explanation can be safely matched.',
       };
     }
 
-    const candidates = explanationsByKey.get(key) ?? [];
-    const expectedCount = resultCounts.get(key) ?? 0;
+    if ((analysisIdCounts.get(observationId) ?? 0) > 1) {
+      return {
+        analysis,
+        explanation: undefined,
+        unavailableReason:
+          'Duplicate observation identifiers were returned, so no explanation was displayed.',
+      };
+    }
 
+    const candidates = explanationsByObservationId.get(observationId) ?? [];
     if (candidates.length === 0) {
       return {
         analysis,
         explanation: undefined,
         unavailableReason:
-          'No matching explanation was returned by the server for this CBC observation.',
+          'No matching explanation was returned by the server for this observation ID.',
       };
     }
 
-    if (candidates.length !== expectedCount) {
+    if (candidates.length > 1) {
       return {
         analysis,
         explanation: undefined,
         unavailableReason:
-          'Ambiguous or duplicate explanations were returned for this CBC test, so no explanation was displayed.',
+          'Duplicate explanations were returned for this observation ID, so no explanation was displayed.',
       };
     }
 
-    const nextIdx = consumedIndexes.get(key) ?? 0;
-    const matched = candidates[nextIdx];
-    consumedIndexes.set(key, nextIdx + 1);
-
+    const matched = candidates[0];
     if (matched === undefined) {
       return {
         analysis,
         explanation: undefined,
         unavailableReason:
-          'No matching explanation was returned by the server for this CBC observation.',
+          'No matching explanation was returned by the server for this observation ID.',
+      };
+    }
+
+    if (!explanationMatchesAnalysisMetadata(analysis, matched)) {
+      return {
+        analysis,
+        explanation: undefined,
+        unavailableReason:
+          'Returned explanation metadata did not match this observation, so no explanation was displayed.',
       };
     }
 

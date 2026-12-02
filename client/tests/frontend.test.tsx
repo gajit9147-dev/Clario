@@ -99,6 +99,7 @@ function makeMockClient(overrides: Partial<ClarioApiClient> = {}): ClarioApiClie
       sessionId: '11111111-1111-4111-8111-111111111111',
       results: [
         {
+          observationId: 'obs-hgb-1',
           canonicalConceptCode: 'HGB',
           medicalName: 'Hemoglobin',
           originalValue: '11.2',
@@ -112,6 +113,7 @@ function makeMockClient(overrides: Partial<ClarioApiClient> = {}): ClarioApiClie
           verificationStatus: 'CONFIRMED',
         },
         {
+          observationId: 'obs-mcv-1',
           canonicalConceptCode: 'MCV',
           medicalName: 'Mean Corpuscular Volume',
           originalValue: '88',
@@ -130,6 +132,7 @@ function makeMockClient(overrides: Partial<ClarioApiClient> = {}): ClarioApiClie
       sessionId: '11111111-1111-4111-8111-111111111111',
       analysisResults: [
         {
+          observationId: 'obs-hgb-1',
           canonicalConceptCode: 'HGB',
           medicalName: 'Hemoglobin',
           originalValue: '11.2',
@@ -143,6 +146,7 @@ function makeMockClient(overrides: Partial<ClarioApiClient> = {}): ClarioApiClie
           verificationStatus: 'CONFIRMED',
         },
         {
+          observationId: 'obs-mcv-1',
           canonicalConceptCode: 'MCV',
           medicalName: 'Mean Corpuscular Volume',
           originalValue: '88',
@@ -158,6 +162,7 @@ function makeMockClient(overrides: Partial<ClarioApiClient> = {}): ClarioApiClie
       ],
       explanations: [
         {
+          observationId: 'obs-hgb-1',
           conceptCode: 'HGB',
           medicalName: 'Hemoglobin',
           simpleExplanation: 'Hemoglobin carries oxygen in red blood cells.',
@@ -181,6 +186,7 @@ function makeMockClient(overrides: Partial<ClarioApiClient> = {}): ClarioApiClie
           promptVersion: 'cbc-explanation-v1.1.0',
         },
         {
+          observationId: 'obs-mcv-1',
           conceptCode: 'MCV',
           medicalName: 'Mean Corpuscular Volume',
           simpleExplanation:
@@ -268,6 +274,60 @@ describe('Frontend API Client Validation & Error Handling', () => {
     });
     await expect(
       wrongShapeClient.runAnalysis({
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        accessToken: 'tok',
+        expiresAt: '2026-12-02T12:30:00.000Z',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+
+    const missingObservationIdClient = createClarioApiClient({
+      fetchFn: vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: {
+              sessionId: '11111111-1111-4111-8111-111111111111',
+              analysisResults: [
+                {
+                  observationId: 'obs-1',
+                  canonicalConceptCode: 'HGB',
+                  medicalName: 'Hemoglobin',
+                  originalValue: '11.2',
+                  originalUnit: 'g/dL',
+                  parsedNumericValue: 11.2,
+                  normalizedUnit: 'g/dL',
+                  originalReferenceRangeText: '12.0 - 16.0',
+                  parsedRangeBounds: null,
+                  comparisonStatus: 'BELOW_RANGE',
+                  assessmentReason: 'Low',
+                  verificationStatus: 'CONFIRMED',
+                },
+              ],
+              explanations: [
+                {
+                  conceptCode: 'HGB',
+                  medicalName: 'Hemoglobin',
+                  simpleExplanation: 'Test',
+                  measurementMeaning: 'Test',
+                  comparisonStatus: 'BELOW_RANGE',
+                  comparisonExplanation: 'Test',
+                  limitations: ['Lim'],
+                  doctorQuestions: ['Q?'],
+                  chunkIds: [],
+                  sourceIds: [],
+                  sources: [],
+                  groundingStatus: 'FALLBACK_UNVERIFIED_KNOWLEDGE',
+                  promptVersion: 'v1',
+                },
+              ],
+            },
+            meta: { requestId: 'r1' },
+          }),
+          { status: 200 },
+        ),
+      ),
+    });
+    await expect(
+      missingObservationIdClient.generateExplanations({
         sessionId: '11111111-1111-4111-8111-111111111111',
         accessToken: 'tok',
         expiresAt: '2026-12-02T12:30:00.000Z',
@@ -680,6 +740,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
       sessionId: '11111111-1111-4111-8111-111111111111',
       results: [
         {
+          observationId: 'obs-hgb-1',
           canonicalConceptCode: 'HGB',
           medicalName: 'Hemoglobin',
           originalValue: '11.2',
@@ -698,7 +759,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
       .fn<ClarioApiClient['generateExplanations']>()
       .mockRejectedValueOnce(
         new ApiClientError({
-          message: 'The request timed out before the server responded. Please try again.',
+          message: 'The request timed out.',
           statusCode: 504,
           code: 'TIMEOUT',
         }),
@@ -707,6 +768,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
         sessionId: '11111111-1111-4111-8111-111111111111',
         analysisResults: [
           {
+            observationId: 'obs-hgb-1',
             canonicalConceptCode: 'HGB',
             medicalName: 'Hemoglobin',
             originalValue: '11.2',
@@ -722,6 +784,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
         ],
         explanations: [
           {
+            observationId: 'obs-hgb-1',
             conceptCode: 'HGB',
             medicalName: 'Hemoglobin',
             simpleExplanation: 'Hemoglobin carries oxygen in red blood cells.',
@@ -761,6 +824,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     await waitFor(() => {
       expect(screen.getByText(/Processing Interrupted/i)).toBeTruthy();
     });
+    expect(screen.getByText(/Server processing may still be completing/i)).toBeTruthy();
     expect(runAnalysisSpy).toHaveBeenCalledTimes(1);
     expect(generateExplanationsSpy).toHaveBeenCalledTimes(1);
 
@@ -771,13 +835,172 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     expect(runAnalysisSpy).toHaveBeenCalledTimes(1);
     expect(generateExplanationsSpy).toHaveBeenCalledTimes(2);
   });
+
+  it('preserves manual observation draft on ExtractionReviewScreen add failure and clears only on success', async () => {
+    const addSpy = vi
+      .fn<ClarioApiClient['addManualObservation']>()
+      .mockRejectedValueOnce(
+        new ApiClientError({
+          message: 'Temporary error saving manual row',
+          statusCode: 500,
+          code: 'INTERNAL_ERROR',
+        }),
+      )
+      .mockResolvedValueOnce({
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        createdAt: '2026-12-02T12:00:00.000Z',
+        updatedAt: '2026-12-02T12:01:00.000Z',
+        expiresAt: '2026-12-02T12:30:00.000Z',
+        observations: [
+          {
+            id: '22222222-2222-4222-8222-222222222222',
+            rawTestName: 'Hemoglobin',
+            rawValue: '11.2',
+            rawUnit: 'g/dL',
+            rawReferenceRange: '12.0 - 16.0',
+            verificationStatus: 'UNVERIFIED',
+            confirmedAt: null,
+          },
+          {
+            id: '33333333-3333-4333-8333-333333333333',
+            rawTestName: 'MCV',
+            rawValue: '91',
+            rawUnit: 'fL',
+            rawReferenceRange: '80 - 100',
+            verificationStatus: 'CONFIRMED',
+            confirmedAt: '2026-12-02T12:01:00.000Z',
+          },
+        ],
+        normalized: [],
+      });
+
+    const client = makeMockClient({ addManualObservation: addSpy });
+    render(<App apiClient={client} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Upload CBC PDF Report/i }));
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['%PDF-1.4\nbody'], 'ok.pdf', { type: 'application/pdf' })] },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: /Extract CBC Values/i }).disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Extract CBC Values/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Review Extracted CBC Values/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Missing CBC Row/i }));
+    fireEvent.change(screen.getByLabelText(/New test name/i), { target: { value: 'MCV' } });
+    fireEvent.change(screen.getByLabelText(/New value/i), { target: { value: '91' } });
+    fireEvent.change(screen.getByLabelText(/New unit/i), { target: { value: 'fL' } });
+    fireEvent.change(screen.getByLabelText(/New reference range/i), {
+      target: { value: '80 - 100' },
+    });
+
+    // First submit fails -> error shown, form stays open, all entered draft values remain intact
+    fireEvent.click(screen.getByRole('button', { name: /Add Observation/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Temporary error saving manual row/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/Add Missing CBC Observation/i)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/New test name/i).value).toBe('MCV');
+    expect(screen.getByLabelText<HTMLInputElement>(/New value/i).value).toBe('91');
+    expect(screen.getByLabelText<HTMLInputElement>(/New unit/i).value).toBe('fL');
+    expect(screen.getByLabelText<HTMLInputElement>(/New reference range/i).value).toBe('80 - 100');
+
+    // Second submit succeeds -> form closes and new row renders
+    fireEvent.click(screen.getByRole('button', { name: /Add Observation/i }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Add Missing CBC Observation/i)).toBeNull();
+    });
+    expect(screen.getByText('MCV')).toBeTruthy();
+    expect(addSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps observation edit form open with edited values preserved when confirmObservation fails', async () => {
+    const confirmSpy = vi
+      .fn<ClarioApiClient['confirmObservation']>()
+      .mockRejectedValueOnce(
+        new ApiClientError({
+          message: 'Backend validation rejected update',
+          statusCode: 400,
+          code: 'VALIDATION_ERROR',
+        }),
+      )
+      .mockResolvedValueOnce({
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        createdAt: '2026-12-02T12:00:00.000Z',
+        updatedAt: '2026-12-02T12:01:00.000Z',
+        expiresAt: '2026-12-02T12:30:00.000Z',
+        observations: [
+          {
+            id: '22222222-2222-4222-8222-222222222222',
+            rawTestName: 'Hemoglobin Corrected',
+            rawValue: '12.4',
+            rawUnit: 'g/dL',
+            rawReferenceRange: '12.0 - 16.0',
+            verificationStatus: 'CORRECTED',
+            confirmedAt: '2026-12-02T12:01:00.000Z',
+          },
+        ],
+        normalized: [],
+      });
+
+    const client = makeMockClient({ confirmObservation: confirmSpy });
+    render(<App apiClient={client} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Upload CBC PDF Report/i }));
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['%PDF-1.4\nbody'], 'ok.pdf', { type: 'application/pdf' })] },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: /Extract CBC Values/i }).disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Extract CBC Values/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Review Extracted CBC Values/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+    fireEvent.change(screen.getByLabelText(/Edit test name/i), {
+      target: { value: 'Hemoglobin Corrected' },
+    });
+    fireEvent.change(screen.getByLabelText(/Edit result value/i), { target: { value: '12.4' } });
+
+    // First save fails -> form remains OPEN with edited values preserved
+    fireEvent.click(screen.getByRole('button', { name: /Save Correction/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Backend validation rejected update/i)).toBeTruthy();
+    });
+    expect(screen.getByRole('button', { name: /Save Correction/i })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/Edit test name/i).value).toBe(
+      'Hemoglobin Corrected',
+    );
+    expect(screen.getByLabelText<HTMLInputElement>(/Edit result value/i).value).toBe('12.4');
+
+    // Second save succeeds -> edit form closes and corrected label renders
+    fireEvent.click(screen.getByRole('button', { name: /Save Correction/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Save Correction/i })).toBeNull();
+    });
+    expect(screen.getByText('Hemoglobin Corrected')).toBeTruthy();
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('Result-Explanation Deterministic Matching', () => {
   const makeResult = (
+    observationId: string,
     conceptCode: string | null,
     comparisonStatus: AnalysisResult['comparisonStatus'],
   ): AnalysisResult => ({
+    observationId,
     canonicalConceptCode: conceptCode,
     medicalName: conceptCode ?? 'Unknown',
     originalValue: '11.2',
@@ -792,10 +1015,12 @@ describe('Result-Explanation Deterministic Matching', () => {
   });
 
   const makeExplanation = (
+    observationId: string,
     conceptCode: string,
     comparisonStatus: GroundedExplanation['comparisonStatus'],
     simpleExplanation: string,
   ): GroundedExplanation => ({
+    observationId,
     conceptCode,
     medicalName: conceptCode,
     simpleExplanation,
@@ -811,50 +1036,76 @@ describe('Result-Explanation Deterministic Matching', () => {
     promptVersion: 'v1',
   });
 
-  it('matches reordered explanations by conceptCode and comparisonStatus without index reliance', () => {
-    const results = [makeResult('HGB', 'BELOW_RANGE'), makeResult('WBC', 'WITHIN_RANGE')];
+  it('matches duplicate CBC concepts and reordered responses strictly by observationId', () => {
+    const results = [
+      makeResult('obs-hgb-1', 'HGB', 'BELOW_RANGE'),
+      makeResult('obs-hgb-2', 'HGB', 'BELOW_RANGE'),
+      makeResult('obs-wbc-1', 'WBC', 'WITHIN_RANGE'),
+    ];
     const reordered = [
-      makeExplanation('WBC', 'WITHIN_RANGE', 'White blood cell explanation'),
-      makeExplanation('HGB', 'BELOW_RANGE', 'Hemoglobin explanation'),
+      makeExplanation('obs-wbc-1', 'WBC', 'WITHIN_RANGE', 'WBC explanation'),
+      makeExplanation('obs-hgb-2', 'HGB', 'BELOW_RANGE', 'Second HGB explanation'),
+      makeExplanation('obs-hgb-1', 'HGB', 'BELOW_RANGE', 'First HGB explanation'),
     ];
 
     const matched = matchExplanationsToResults(results, reordered);
-    expect(matched[0]?.explanation?.simpleExplanation).toBe('Hemoglobin explanation');
-    expect(matched[1]?.explanation?.simpleExplanation).toBe('White blood cell explanation');
+    expect(matched[0]?.explanation?.simpleExplanation).toBe('First HGB explanation');
+    expect(matched[1]?.explanation?.simpleExplanation).toBe('Second HGB explanation');
+    expect(matched[2]?.explanation?.simpleExplanation).toBe('WBC explanation');
     expect(matched[0]?.unavailableReason).toBeNull();
     expect(matched[1]?.unavailableReason).toBeNull();
+    expect(matched[2]?.unavailableReason).toBeNull();
   });
 
-  it('shows a safe unavailable state when explanations are missing or duplicated', () => {
+  it('safely rejects missing, duplicate, unknown, and mismatched observationIds without concept fallback', () => {
     const results = [
-      makeResult('HGB', 'BELOW_RANGE'),
-      makeResult('MCV', 'NOT_ASSESSED'),
-      makeResult('PLT', 'WITHIN_RANGE'),
+      makeResult('', 'HGB', 'BELOW_RANGE'),
+      makeResult('obs-dup-res', 'MCV', 'NOT_ASSESSED'),
+      makeResult('obs-dup-res', 'MCV', 'NOT_ASSESSED'),
+      makeResult('obs-dup-exp', 'PLT', 'WITHIN_RANGE'),
+      makeResult('obs-mismatch', 'RBC', 'ABOVE_RANGE'),
+      makeResult('obs-unknown-target', 'HGB', 'BELOW_RANGE'),
+      makeResult('obs-ok', 'HCT', 'WITHIN_RANGE'),
     ];
     const explanations = [
-      makeExplanation('HGB', 'BELOW_RANGE', 'HGB 1'),
-      makeExplanation('HGB', 'BELOW_RANGE', 'HGB duplicate'),
-      // MCV missing; PLT unique match
-      makeExplanation('PLT', 'WITHIN_RANGE', 'Platelets explanation'),
+      makeExplanation('obs-dup-res', 'MCV', 'NOT_ASSESSED', 'Should reject duplicate result id'),
+      makeExplanation('obs-dup-exp', 'PLT', 'WITHIN_RANGE', 'PLT 1'),
+      makeExplanation('obs-dup-exp', 'PLT', 'WITHIN_RANGE', 'PLT 2'),
+      makeExplanation('obs-mismatch', 'WBC', 'ABOVE_RANGE', 'Mismatched concept code'),
+      // Same conceptCode + comparisonStatus as obs-unknown-target, but unknown observationId -> MUST NOT fall back!
+      makeExplanation('obs-other-unknown', 'HGB', 'BELOW_RANGE', 'Should not match by conceptCode'),
+      makeExplanation('obs-ok', 'HCT', 'WITHIN_RANGE', 'Valid HCT explanation'),
     ];
 
     const matched = matchExplanationsToResults(results, explanations);
     expect(matched[0]?.explanation).toBeUndefined();
-    expect(matched[0]?.unavailableReason).toMatch(/Ambiguous or duplicate explanations/i);
+    expect(matched[0]?.unavailableReason).toMatch(/Observation identifier is missing/i);
 
     expect(matched[1]?.explanation).toBeUndefined();
-    expect(matched[1]?.unavailableReason).toMatch(/No matching explanation was returned/i);
+    expect(matched[1]?.unavailableReason).toMatch(/Duplicate observation identifiers/i);
+    expect(matched[2]?.explanation).toBeUndefined();
+    expect(matched[2]?.unavailableReason).toMatch(/Duplicate observation identifiers/i);
 
-    expect(matched[2]?.explanation?.simpleExplanation).toBe('Platelets explanation');
-    expect(matched[2]?.unavailableReason).toBeNull();
+    expect(matched[3]?.explanation).toBeUndefined();
+    expect(matched[3]?.unavailableReason).toMatch(/Duplicate explanations were returned/i);
+
+    expect(matched[4]?.explanation).toBeUndefined();
+    expect(matched[4]?.unavailableReason).toMatch(/metadata did not match/i);
+
+    expect(matched[5]?.explanation).toBeUndefined();
+    expect(matched[5]?.unavailableReason).toMatch(/No matching explanation was returned/i);
+
+    expect(matched[6]?.explanation?.simpleExplanation).toBe('Valid HCT explanation');
+    expect(matched[6]?.unavailableReason).toBeNull();
   });
 
-  it('renders safe fallback in UI when explanation is missing or ambiguous rather than showing another test', async () => {
-    const duplicateClient = makeMockClient({
+  it('renders safe fallback in UI when observationIds are missing, duplicated, or mismatched', async () => {
+    const badIdsClient = makeMockClient({
       generateExplanations: vi.fn().mockResolvedValue({
         sessionId: '11111111-1111-4111-8111-111111111111',
         analysisResults: [
           {
+            observationId: 'obs-hgb-1',
             canonicalConceptCode: 'HGB',
             medicalName: 'Hemoglobin',
             originalValue: '11.2',
@@ -868,6 +1119,7 @@ describe('Result-Explanation Deterministic Matching', () => {
             verificationStatus: 'CONFIRMED',
           },
           {
+            observationId: 'obs-mcv-1',
             canonicalConceptCode: 'MCV',
             medicalName: 'Mean Corpuscular Volume',
             originalValue: '88',
@@ -882,13 +1134,14 @@ describe('Result-Explanation Deterministic Matching', () => {
           },
         ],
         explanations: [
-          makeExplanation('HGB', 'BELOW_RANGE', 'Duplicate HGB 1'),
-          makeExplanation('HGB', 'BELOW_RANGE', 'Duplicate HGB 2'),
+          makeExplanation('obs-hgb-1', 'HGB', 'BELOW_RANGE', 'Duplicate HGB 1'),
+          makeExplanation('obs-hgb-1', 'HGB', 'BELOW_RANGE', 'Duplicate HGB 2'),
+          makeExplanation('obs-mcv-1', 'HGB', 'NOT_ASSESSED', 'Mismatched concept'),
         ],
       }),
     });
 
-    render(<App apiClient={duplicateClient} />);
+    render(<App apiClient={badIdsClient} />);
     fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
     fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Hemoglobin' } });
     fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '11.2' } });
@@ -902,5 +1155,6 @@ describe('Result-Explanation Deterministic Matching', () => {
     expect(screen.getAllByText(/Educational explanation unavailable/i)).toHaveLength(2);
     expect(screen.queryByText('Duplicate HGB 1')).toBeNull();
     expect(screen.queryByText('Duplicate HGB 2')).toBeNull();
+    expect(screen.queryByText('Mismatched concept')).toBeNull();
   });
 });

@@ -25,8 +25,8 @@ export interface ExtractionReviewScreenProps {
       rawReferenceRange?: string | null;
       verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
     },
-  ) => Promise<void>;
-  readonly onAddManualObservation: (row: ObservationDraftInput) => Promise<void>;
+  ) => Promise<boolean>;
+  readonly onAddManualObservation: (row: ObservationDraftInput) => Promise<boolean>;
   readonly onProceedToAnalysis: () => Promise<void>;
 }
 
@@ -66,9 +66,11 @@ export function ExtractionReviewScreen({
       return;
     }
     setDraftError(null);
-    await onAddManualObservation(draft);
-    setDraft({ rawTestName: '', rawValue: '', rawUnit: '', rawReferenceRange: '' });
-    setShowAddForm(false);
+    const succeeded = await onAddManualObservation(draft);
+    if (succeeded) {
+      setDraft({ rawTestName: '', rawValue: '', rawUnit: '', rawReferenceRange: '' });
+      setShowAddForm(false);
+    }
   }
 
   return (

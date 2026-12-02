@@ -14,6 +14,8 @@ export interface ParsedRangeBounds {
 }
 
 export interface AnalysisObservationInput {
+  readonly id?: string;
+  readonly observationId?: string;
   readonly rawTestName: string;
   readonly rawValue: string | number | null;
   readonly rawUnit: string | null;
@@ -23,6 +25,7 @@ export interface AnalysisObservationInput {
 }
 
 export interface AnalysisResult {
+  readonly observationId?: string;
   readonly canonicalConceptCode: string | null;
   readonly medicalName: string | null;
   readonly originalValue: string | number | null;

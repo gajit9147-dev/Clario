@@ -13,6 +13,15 @@ export interface AnalysisService {
   analyzeObservations(inputs: readonly AnalysisObservationInput[]): readonly AnalysisResult[];
 }
 
+function resolveObservationId(input: AnalysisObservationInput): string | undefined {
+  const candidate = input.observationId ?? input.id;
+  if (candidate === undefined) {
+    return undefined;
+  }
+  const trimmed = candidate.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function buildNotAssessedResult(
   input: AnalysisObservationInput,
   reason: string,
@@ -24,7 +33,9 @@ function buildNotAssessedResult(
     parsedRangeBounds?: ParsedRangeBounds | null;
   },
 ): AnalysisResult {
+  const observationId = resolveObservationId(input);
   return {
+    ...(observationId !== undefined ? { observationId } : {}),
     canonicalConceptCode: partial?.canonicalConceptCode ?? null,
     medicalName: partial?.medicalName ?? null,
     originalValue: input.rawValue,
@@ -190,7 +201,9 @@ export function createAnalysisService(normalizationService: NormalizationService
     }
 
     const evaluation = evaluateAgainstBounds(comparableValue, rangeOutcome.bounds);
+    const observationId = resolveObservationId(input);
     return {
+      ...(observationId !== undefined ? { observationId } : {}),
       canonicalConceptCode: canonicalCode,
       medicalName,
       originalValue: input.rawValue,

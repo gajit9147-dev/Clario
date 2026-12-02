@@ -45,7 +45,7 @@ export function ProcessingScreen({
           </h1>
           <p className="mt-1 text-sm text-[#3C5247]">
             {isFailed
-              ? 'The backend service could not complete this request.'
+              ? 'We did not receive a completed response yet.'
               : 'Waiting for the Clario backend to finish deterministic checks and knowledge grounding.'}
           </p>
         </div>

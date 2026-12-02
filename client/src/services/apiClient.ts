@@ -149,7 +149,8 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
       }
       if (err instanceof Error && err.name === 'AbortError') {
         throw new ApiClientError({
-          message: 'The request timed out. Please try again.',
+          message:
+            'The request timed out while waiting for the server response. Server processing may still be completing—you can retry safely.',
           statusCode: 504,
           code: 'TIMEOUT',
         });

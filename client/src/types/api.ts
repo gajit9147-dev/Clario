@@ -62,6 +62,7 @@ export const parsedRangeBoundsSchema = z.object({
 });
 
 export const analysisResultSchema = z.object({
+  observationId: z.string().min(1),
   canonicalConceptCode: z.string().nullable(),
   medicalName: z.string().nullable(),
   originalValue: z.union([z.string(), z.number(), z.null()]),
@@ -85,6 +86,7 @@ export const verifiedSourceCitationSchema = z.object({
 export type VerifiedSourceCitation = z.infer<typeof verifiedSourceCitationSchema>;
 
 export const groundedExplanationSchema = z.object({
+  observationId: z.string().min(1),
   conceptCode: z.string(),
   medicalName: z.string(),
   simpleExplanation: z.string(),

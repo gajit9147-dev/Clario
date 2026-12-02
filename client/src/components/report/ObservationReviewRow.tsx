@@ -19,7 +19,7 @@ export interface ObservationReviewRowProps {
       rawReferenceRange?: string | null;
       verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
     },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }
 
 export function ObservationReviewRow({
@@ -95,6 +95,10 @@ export function ObservationReviewRow({
               type="button"
               disabled={isBusy}
               onClick={() => {
+                setTestName(observation.rawTestName);
+                setValue(observation.rawValue !== null ? String(observation.rawValue) : '');
+                setUnit(observation.rawUnit ?? '');
+                setRange(observation.rawReferenceRange ?? '');
                 setIsEditing(true);
               }}
               className="inline-flex items-center gap-1 rounded-lg border border-[#CBD8D1] bg-white px-3 py-1.5 text-xs font-semibold text-[#17251F] transition hover:bg-[#F8FAF8] disabled:opacity-50"
@@ -128,8 +132,10 @@ export function ObservationReviewRow({
               rawUnit: unit.trim().length > 0 ? unit.trim() : null,
               rawReferenceRange: range.trim().length > 0 ? range.trim() : null,
               verificationStatus: 'CORRECTED',
-            }).then(() => {
-              setIsEditing(false);
+            }).then((succeeded) => {
+              if (succeeded) {
+                setIsEditing(false);
+              }
             });
           }}
         >
@@ -181,10 +187,15 @@ export function ObservationReviewRow({
             </button>
             <button
               type="button"
+              disabled={isBusy}
               onClick={() => {
+                setTestName(observation.rawTestName);
+                setValue(observation.rawValue !== null ? String(observation.rawValue) : '');
+                setUnit(observation.rawUnit ?? '');
+                setRange(observation.rawReferenceRange ?? '');
                 setIsEditing(false);
               }}
-              className="rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-xs font-medium text-[#17251F]"
+              className="rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-xs font-medium text-[#17251F] disabled:opacity-50"
             >
               Cancel
             </button>

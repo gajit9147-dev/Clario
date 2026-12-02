@@ -27,6 +27,7 @@ function buildSafeUnverifiedFallback(
   const medicalName = analysis.medicalName ?? 'Unmapped Laboratory Test';
 
   return {
+    ...(analysis.observationId !== undefined ? { observationId: analysis.observationId } : {}),
     conceptCode: code,
     medicalName,
     simpleExplanation:

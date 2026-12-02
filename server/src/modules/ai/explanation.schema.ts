@@ -283,6 +283,7 @@ export function validateGroundedGeminiResponse(
   );
 
   return {
+    ...(analysis.observationId !== undefined ? { observationId: analysis.observationId } : {}),
     conceptCode: knowledge.canonicalCode,
     medicalName: knowledge.medicalName,
     simpleExplanation: data.simpleExplanation,

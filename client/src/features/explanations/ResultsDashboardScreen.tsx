@@ -113,7 +113,7 @@ export function ResultsDashboardScreen({
         <section aria-label="Individual CBC results" className="space-y-4">
           {matchedItems.map((item, idx) => (
             <ResultCard
-              key={`${item.analysis.canonicalConceptCode ?? 'unmapped'}-${String(idx)}`}
+              key={`${item.analysis.observationId}-${String(idx)}`}
               analysis={item.analysis}
               explanation={item.explanation}
               unavailableReason={item.unavailableReason}

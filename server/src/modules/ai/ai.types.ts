@@ -21,6 +21,7 @@ export interface VerifiedSourceCitation {
 export type GroundingStatus = 'GROUNDED_APPROVED_KNOWLEDGE' | 'FALLBACK_UNVERIFIED_KNOWLEDGE';
 
 export interface GroundedExplanation {
+  readonly observationId?: string;
   readonly conceptCode: string;
   readonly medicalName: string;
   readonly simpleExplanation: string;

@@ -6,7 +6,7 @@ import {
   type ExtractedObservationInput,
   type ObservationConfirmationPatch,
 } from '../extraction/index.js';
-import { BadRequestError, NotFoundError } from '../../utils/errors.js';
+import { BadRequestError, NotFoundError, ServiceUnavailableError } from '../../utils/errors.js';
 
 export interface ReportSession {
   readonly sessionId: string;
@@ -35,6 +35,7 @@ export class SessionAccessDeniedError extends Error {
 export interface ReportSessionStoreOptions {
   readonly ttlMs?: number;
   readonly cleanupIntervalMs?: number;
+  readonly maxSessions?: number;
   readonly nowFn?: () => number;
 }
 
@@ -90,6 +91,7 @@ export function createInMemoryReportSessionStore(
 ): ReportSessionStore {
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
   const cleanupIntervalMs = options.cleanupIntervalMs ?? DEFAULT_CLEANUP_INTERVAL_MS;
+  const maxSessions = options.maxSessions ?? MAX_SESSIONS;
   const nowFn = options.nowFn ?? Date.now;
   const records = new Map<string, InternalSessionRecord>();
 
@@ -138,11 +140,10 @@ export function createInMemoryReportSessionStore(
     createSession(observationInputs: readonly ExtractedObservationInput[]): ReportSession {
       purgeExpiredSessions();
 
-      if (records.size >= MAX_SESSIONS) {
-        const oldestKey = records.keys().next().value;
-        if (oldestKey !== undefined) {
-          records.delete(oldestKey);
-        }
+      if (records.size >= maxSessions) {
+        throw new ServiceUnavailableError(
+          'Temporary report session capacity reached; please retry shortly',
+        );
       }
 
       const nowMs = nowFn();

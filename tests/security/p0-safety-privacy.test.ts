@@ -464,4 +464,69 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
     expect(serialized).not.toContain('123456');
     expect(serialized).not.toContain('Bob Smith');
   });
+
+  it('rejects new sessions with 503 SERVICE_UNAVAILABLE when active capacity is full without evicting active sessions', async () => {
+    let currentNow = 1_700_000_000_000;
+    const sessionStore = createInMemoryReportSessionStore({
+      ttlMs: 10_000,
+      cleanupIntervalMs: 0,
+      maxSessions: 2,
+      nowFn: () => currentNow,
+    });
+    const env = loadEnvConfig({ NODE_ENV: 'test', PORT: '4000' });
+    const app = createApp({ env, sessionStore });
+
+    const samplePayload = {
+      observations: [
+        {
+          rawTestName: 'Hemoglobin',
+          rawValue: 13.5,
+          rawUnit: 'g/dL',
+          rawReferenceRange: '12 - 16',
+          verificationStatus: 'CONFIRMED',
+        },
+      ],
+    };
+
+    const res1 = await request(app).post('/api/v1/reports/sessions').send(samplePayload);
+    const res2 = await request(app).post('/api/v1/reports/sessions').send(samplePayload);
+    expect(res1.status).toBe(201);
+    expect(res2.status).toBe(201);
+
+    const s1 = (res1.body as { data: { sessionId: string; accessToken: string } }).data;
+    const s2 = (res2.body as { data: { sessionId: string; accessToken: string } }).data;
+
+    // 3rd session is rejected cleanly with 503 when both slots are active
+    const fullRes = await request(app).post('/api/v1/reports/sessions').send(samplePayload);
+    expect(fullRes.status).toBe(503);
+    expect(fullRes.body).toMatchObject({
+      error: { code: 'SERVICE_UNAVAILABLE' },
+    });
+
+    // Existing active sessions remain intact and authorized (wrong token still 403)
+    const s1Check = await request(app)
+      .get(`/api/v1/reports/sessions/${s1.sessionId}`)
+      .set('x-session-token', s1.accessToken);
+    expect(s1Check.status).toBe(200);
+    const s2WrongToken = await request(app)
+      .get(`/api/v1/reports/sessions/${s2.sessionId}`)
+      .set('x-session-token', s1.accessToken);
+    expect(s2WrongToken.status).toBe(403);
+
+    // Explicit deletion frees capacity for a new session
+    const delRes = await request(app)
+      .delete(`/api/v1/reports/sessions/${s1.sessionId}`)
+      .set('x-session-token', s1.accessToken);
+    expect(delRes.status).toBe(200);
+
+    const res3 = await request(app).post('/api/v1/reports/sessions').send(samplePayload);
+    expect(res3.status).toBe(201);
+
+    // Advance clock past TTL so remaining sessions expire and are purged before capacity check
+    currentNow += 11_000;
+    const resAfterExpiry = await request(app).post('/api/v1/reports/sessions').send(samplePayload);
+    expect(resAfterExpiry.status).toBe(201);
+
+    sessionStore.dispose();
+  });
 });

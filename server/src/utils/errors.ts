@@ -6,6 +6,7 @@ export type ErrorCode =
   | 'CONFLICT'
   | 'PAYLOAD_TOO_LARGE'
   | 'RATE_LIMITED'
+  | 'SERVICE_UNAVAILABLE'
   | 'AI_UNAVAILABLE'
   | 'AI_TIMEOUT'
   | 'AI_RATE_LIMITED'
@@ -88,6 +89,16 @@ export class ConflictError extends AppError {
       message,
       statusCode: 409,
       code: 'CONFLICT',
+    });
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Service temporarily unavailable') {
+    super({
+      message,
+      statusCode: 503,
+      code: 'SERVICE_UNAVAILABLE',
     });
   }
 }

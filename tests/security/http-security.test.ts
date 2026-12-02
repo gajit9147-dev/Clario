@@ -58,4 +58,91 @@ describe('Security Boundaries', () => {
       },
     });
   });
+
+  describe('TRUST_PROXY and rate-limiter client IP handling', () => {
+    it('ignores spoofed X-Forwarded-For headers when proxy is disabled (TRUST_PROXY=false)', async () => {
+      const noProxyEnv = loadEnvConfig({
+        NODE_ENV: 'production',
+        TRUST_PROXY: 'false',
+        AI_RATE_LIMIT_MAX: '1',
+        AI_RATE_LIMIT_WINDOW_MS: '60000',
+      });
+      const noProxyApp = createApp({ env: noProxyEnv });
+
+      const first = await request(noProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '198.51.100.1')
+        .send({});
+      expect(first.status).not.toBe(429);
+
+      const spoofedSecond = await request(noProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '198.51.100.2')
+        .send({});
+      expect(spoofedSecond.status).toBe(429);
+      expect(spoofedSecond.body).toMatchObject({
+        error: {
+          code: 'RATE_LIMITED',
+        },
+      });
+    });
+
+    it('uses the forwarded client IP per client when behind one trusted proxy (TRUST_PROXY=1)', async () => {
+      const singleProxyEnv = loadEnvConfig({
+        NODE_ENV: 'production',
+        TRUST_PROXY: '1',
+        AI_RATE_LIMIT_MAX: '1',
+        AI_RATE_LIMIT_WINDOW_MS: '60000',
+      });
+      const singleProxyApp = createApp({ env: singleProxyEnv });
+
+      const clientAFirst = await request(singleProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '198.51.100.10')
+        .send({});
+      expect(clientAFirst.status).not.toBe(429);
+
+      const clientASecond = await request(singleProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '198.51.100.10')
+        .send({});
+      expect(clientASecond.status).toBe(429);
+
+      // Spoofing an earlier hop must still resolve to the rightmost trusted hop (198.51.100.10)
+      const clientASpoofedHop = await request(singleProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '203.0.113.99, 198.51.100.10')
+        .send({});
+      expect(clientASpoofedHop.status).toBe(429);
+
+      // A different forwarded client IP gets its own rate-limit bucket
+      const clientBFirst = await request(singleProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '198.51.100.11')
+        .send({});
+      expect(clientBFirst.status).not.toBe(429);
+    });
+
+    it('ignores spoofed X-Forwarded-For headers when the connecting peer is not a trusted proxy IP', async () => {
+      const strictIpProxyEnv = loadEnvConfig({
+        NODE_ENV: 'production',
+        TRUST_PROXY: '10.0.0.1',
+        AI_RATE_LIMIT_MAX: '1',
+        AI_RATE_LIMIT_WINDOW_MS: '60000',
+      });
+      const strictIpProxyApp = createApp({ env: strictIpProxyEnv });
+
+      const first = await request(strictIpProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '198.51.100.20')
+        .send({});
+      expect(first.status).not.toBe(429);
+
+      const secondSpoofed = await request(strictIpProxyApp)
+        .post('/api/v1/reports/sessions/test-session/explanations')
+        .set('X-Forwarded-For', '198.51.100.21')
+        .send({});
+      expect(secondSpoofed.status).toBe(429);
+    });
+  });
 });

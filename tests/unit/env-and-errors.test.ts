@@ -12,7 +12,19 @@ describe('Environment Validation & Error Hierarchy', () => {
     const config = loadEnvConfig({});
     expect(config.NODE_ENV).toBe('development');
     expect(config.PORT).toBe(4000);
+    expect(config.TRUST_PROXY).toBe(false);
     expect(config.CORS_ORIGIN).toBe('http://localhost:5173');
+  });
+
+  it('parses valid TRUST_PROXY topologies', () => {
+    expect(loadEnvConfig({ TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(loadEnvConfig({ TRUST_PROXY: '0' }).TRUST_PROXY).toBe(false);
+    expect(loadEnvConfig({ TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(loadEnvConfig({ TRUST_PROXY: 'loopback' }).TRUST_PROXY).toBe('loopback');
+    expect(loadEnvConfig({ TRUST_PROXY: '127.0.0.1, 10.0.0.0/8' }).TRUST_PROXY).toEqual([
+      '127.0.0.1',
+      '10.0.0.0/8',
+    ]);
   });
 
   it('throws on invalid environment values', () => {
@@ -21,6 +33,26 @@ describe('Environment Validation & Error Hierarchy', () => {
       /Invalid environment configuration/,
     );
     expect(() => loadEnvConfig({ CORS_ORIGIN: '   ' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => loadEnvConfig({ TRUST_PROXY: 'true' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => loadEnvConfig({ TRUST_PROXY: '   ' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => loadEnvConfig({ TRUST_PROXY: '-1' })).toThrow(/Invalid environment configuration/);
+    expect(() => loadEnvConfig({ TRUST_PROXY: '11' })).toThrow(/Invalid environment configuration/);
+    expect(() => loadEnvConfig({ TRUST_PROXY: '1.5' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => loadEnvConfig({ TRUST_PROXY: 'invalid-proxy' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => loadEnvConfig({ TRUST_PROXY: '10.0.0.0/33' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => loadEnvConfig({ TRUST_PROXY: '127.0.0.1,' })).toThrow(
       /Invalid environment configuration/,
     );
   });

@@ -20,7 +20,7 @@
 
 - **Security Headers**: `helmet()` applied globally in `server/src/app.ts`; `x-powered-by` is disabled.
 - **Session Protection**: Report sessions generate a cryptographic `accessToken` validated via constant-time comparison (`x-session-token` header).
-- **Rate Limiting**: `POST /api/v1/reports/sessions/:sessionId/explanations` enforces a sliding-window rate limit (`AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MS`).
+- **Rate Limiting & Trusted Proxies**: `POST /api/v1/reports/sessions/:sessionId/explanations` enforces a sliding-window rate limit (`AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MS`) keyed by resolved client IP (`req.ip`). `TRUST_PROXY` defaults to `false` (ignoring `X-Forwarded-For` when no proxy is configured) and must be set explicitly (e.g., `TRUST_PROXY=1` behind a single trusted reverse proxy, or a preset/IP/CIDR list) without blindly enabling global proxy trust (`true` is rejected).
 - **Input Validation & Payload Limits**: Zod `.strict()` schemas validate all request inputs; Express JSON body parser enforces a `100kb` limit.
 
 ## 4. Secret Management

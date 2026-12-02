@@ -38,21 +38,22 @@ npm run dev
 
 Key environment variables (validated via `server/src/config/env.ts` — never put `GEMINI_API_KEY` in `client/`):
 
-| Variable                      | Default                 | Purpose                                                                                                      |
-| ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `NODE_ENV`                    | `development`           | Runtime environment (`development \| test \| production`)                                                    |
-| `PORT`                        | `4000`                  | Backend HTTP port                                                                                            |
-| `CORS_ORIGIN`                 | `http://localhost:5173` | Comma-separated allowed frontend origins                                                                     |
-| `LOG_LEVEL`                   | `info`                  | Logging verbosity (`error \| warn \| info \| debug`)                                                         |
-| `KNOWLEDGE_DATA_DIR`          | `knowledge`             | Directory containing CBC concepts, chunks, and sources                                                       |
-| `GEMINI_API_KEY`              | _(unset)_               | Backend-only Gemini API key; when unset or knowledge is unapproved, Clario serves safe fallback explanations |
-| `GEMINI_MODEL`                | `gemini-2.5-flash`      | Gemini model ID                                                                                              |
-| `GEMINI_TIMEOUT_MS`           | `15000`                 | Per-attempt Gemini HTTP timeout (ms)                                                                         |
-| `GEMINI_MAX_RETRIES`          | `1`                     | Retry attempts for transient Gemini HTTP failures (`429`, `5xx`)                                             |
-| `AI_RATE_LIMIT_MAX`           | `30`                    | Max requests per IP within `AI_RATE_LIMIT_WINDOW_MS`                                                         |
-| `AI_RATE_LIMIT_WINDOW_MS`     | `60000`                 | Explanation rate-limit window (ms)                                                                           |
-| `SESSION_TTL_MS`              | `1800000`               | Temporary report session TTL (ms, default 30 min)                                                            |
-| `SESSION_CLEANUP_INTERVAL_MS` | `300000`                | Periodic expired-session sweep interval (ms, default 5 min)                                                  |
+| Variable                      | Default                 | Purpose                                                                                                       |
+| ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                    | `development`           | Runtime environment (`development \| test \| production`)                                                     |
+| `PORT`                        | `4000`                  | Backend HTTP port                                                                                             |
+| `TRUST_PROXY`                 | `false`                 | Express `trust proxy` topology (`false` for direct/local, `1` for one reverse proxy, preset, or IP/CIDR list) |
+| `CORS_ORIGIN`                 | `http://localhost:5173` | Comma-separated allowed frontend origins                                                                      |
+| `LOG_LEVEL`                   | `info`                  | Logging verbosity (`error \| warn \| info \| debug`)                                                          |
+| `KNOWLEDGE_DATA_DIR`          | `knowledge`             | Directory containing CBC concepts, chunks, and sources                                                        |
+| `GEMINI_API_KEY`              | _(unset)_               | Backend-only Gemini API key; when unset or knowledge is unapproved, Clario serves safe fallback explanations  |
+| `GEMINI_MODEL`                | `gemini-2.5-flash`      | Gemini model ID                                                                                               |
+| `GEMINI_TIMEOUT_MS`           | `15000`                 | Per-attempt Gemini HTTP timeout (ms)                                                                          |
+| `GEMINI_MAX_RETRIES`          | `1`                     | Retry attempts for transient Gemini HTTP failures (`429`, `5xx`)                                              |
+| `AI_RATE_LIMIT_MAX`           | `30`                    | Max requests per IP within `AI_RATE_LIMIT_WINDOW_MS`                                                          |
+| `AI_RATE_LIMIT_WINDOW_MS`     | `60000`                 | Explanation rate-limit window (ms)                                                                            |
+| `SESSION_TTL_MS`              | `1800000`               | Temporary report session TTL (ms, default 30 min)                                                             |
+| `SESSION_CLEANUP_INTERVAL_MS` | `300000`                | Periodic expired-session sweep interval (ms, default 5 min)                                                   |
 
 ---
 

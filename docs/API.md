@@ -93,9 +93,9 @@ API Prefix: `/api/v1`
 ### 5a. Upload CBC PDF Report
 
 - **POST** `/api/v1/reports/sessions/upload-pdf`
-- **Body**: `multipart/form-data` with field `file` (PDF document, max `5 MB`, `%PDF-` magic-byte verified)
-- **201 Created**: Extracts text via `unpdf`, parses CBC rows (`UNVERIFIED`), normalizes concepts/units, and returns `{ sessionId, accessToken, totalPages, skippedLinesCount, warnings, observations, normalized }`.
-- **400 Bad Request** (`BAD_REQUEST`): Missing file, non-PDF file, corrupted/encrypted PDF, or scanned PDF without selectable text.
+- **Body**: `multipart/form-data` with field `file` (PDF document, max `5 MB`, max `20` pages, `%PDF-` magic-byte verified)
+- **201 Created**: Extracts text via `unpdf` (in memory, no temp files), parses CBC rows (`UNVERIFIED`), normalizes concepts/units, and returns `{ sessionId, accessToken, createdAt, updatedAt, expiresAt, totalPages, skippedLinesCount, warnings, observations, normalized }`.
+- **400 Bad Request** (`BAD_REQUEST`): Missing file, non-PDF file, corrupted/encrypted PDF, exceeds `20` pages, or scanned PDF without selectable text.
 - **413 Payload Too Large** (`PAYLOAD_TOO_LARGE`): File exceeds `5 MB`.
 
 ### 5b. Parse Pasted CBC Report Text
@@ -144,12 +144,13 @@ API Prefix: `/api/v1`
 
 - **GET** `/api/v1/reports/sessions/:sessionId/analysis`
 - **Headers**: `x-session-token: <accessToken>`
-- **200 OK**: Returns `{ sessionId, results: AnalysisResult[] }` with deterministic `BELOW_RANGE | WITHIN_RANGE | ABOVE_RANGE | NOT_ASSESSED` statuses.
+- **200 OK**: Returns `{ sessionId, results: AnalysisResult[] }` with exact source `observationId`, deterministic `BELOW_RANGE | WITHIN_RANGE | ABOVE_RANGE | NOT_ASSESSED` statuses, and `assessmentReason`.
 
 ### 9. Generate Grounded Explanations (RAG + Gemini / Safe Fallback)
 
 - **POST** `/api/v1/reports/sessions/:sessionId/explanations`
 - **Headers**: `x-session-token: <accessToken>`
 - **Rate Limited**: Subject to `AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MS` (`429 RATE_LIMITED`).
-- **200 OK**: Returns `{ sessionId, analysisResults, explanations }` with verified source citations or safe fallback when approved knowledge is unavailable (`PENDING_REVIEW`).
+- **Process-Local Retry Deduplication**: In-flight and completed explanations are deduplicated/cached in process memory per `(sessionId, observationsFingerprint)` so overlapping client timeouts/retries reuse the single job within the same server process; edits, additions, deletions, or expiration invalidate cached results.
+- **200 OK**: Returns `{ sessionId, analysisResults, explanations }` where each `AnalysisResult` and `GroundedExplanation` includes `observationId` matching its source observation, deterministic `comparisonExplanation`, verified source citations, or safe fallback when approved knowledge is unavailable (`PENDING_REVIEW`).
 - **502 / 503 / 504**: Clean error envelope on malformed AI output (`AI_INVALID_OUTPUT`), missing/unavailable provider (`AI_UNAVAILABLE`), or timeout (`AI_TIMEOUT`).

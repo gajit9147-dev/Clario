@@ -2,47 +2,91 @@
 
 **Medical reports, made understandable.**
 
-Clario is a modular TypeScript platform designed to help patients understand laboratory reports using deterministic, reviewed medical knowledge isolated from patient report data.
+Clario is a modular TypeScript web application that helps patients review Complete Blood Count (CBC) laboratory values in plain language. Every numeric comparison against reference ranges is computed deterministically using only the reference range supplied on the patient's report, paired with grounded educational explanations and neutral questions for a healthcare professional.
 
-## Current Phase
+---
 
-- **Project Foundation**: Monorepo workspaces (`client/` + `server/`), strict TypeScript, shared ESLint & Prettier, Zod environment/request validation, centralized error handling, and security headers.
-- **CBC Medical Knowledge Engine**: Validated, source-traceable seed records (`HGB`, `RBC`, `WBC`, `PLT`, `HCT`, `MCV`, `MCH`, `MCHC`, `RDW`) with deterministic canonical-code and alias lookup.
+## Architecture & Module Responsibilities
 
-## Documentation
+- **`client/`** (React 19 + Vite + TypeScript + Tailwind CSS + Zod):
+  - `src/pages/` & `src/features/`: Landing page, PDF upload (`ReportUploadScreen`), manual CBC entry with pre-submit review (`ManualEntryPage`), extraction verification & correction (`ExtractionReviewScreen`), processing status/retry (`ProcessingScreen`), and results dashboard (`ResultsDashboardScreen`).
+  - `src/hooks/useClarioWorkflow.ts`: Synchronous double-submit protection (`inFlightActionRef`), session lifecycle state, explicit Start Over session deletion, and safe retry without duplicate deterministic analysis calls.
+  - `src/utils/explanationMatcher.ts`: Strictly matches each `GroundedExplanation` to its `AnalysisResult` by `observationId` (plus concept/status integrity verification), rejecting missing, duplicate, unknown, or mismatched IDs without falling back to concept-only matching.
+  - `src/services/apiClient.ts` & `src/types/api.ts`: Timeout-aware HTTP client (`25_000` ms default, `60_000` ms for uploads/explanations) with strict Zod response schema validation.
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [API Specification](docs/API.md)
-- [Development Guide](docs/DEVELOPMENT.md)
-- [Code Standards](docs/CODE_STANDARDS.md)
-- [Security](docs/SECURITY.md)
-- [Database & Knowledge Store](docs/DATABASE.md)
-- [Testing](docs/TESTING.md)
+- **`server/`** (Node.js + Express + TypeScript + Zod):
+  - `src/modules/ingestion/`: Ephemeral in-memory `ReportSessionStore` with crypto-random access tokens (`timingSafeEqual`), configurable TTL (`SESSION_TTL_MS`), and automatic expired-session pruning.
+  - `src/modules/extraction/`: In-memory PDF upload (`multer.memoryStorage()`, zero temp files), `%PDF-` signature validation, size (`5 MB`) and page (`20` pages) limits via `unpdf`, and CBC line parser returning `UNVERIFIED` rows by default.
+  - `src/modules/normalization/`: Canonical CBC concept alias matching and verified unit compatibility/conversion rules.
+  - `src/modules/analysis/`: Deterministic CBC comparison engine (`BELOW_RANGE`, `WITHIN_RANGE`, `ABOVE_RANGE`, `NOT_ASSESSED`) using only verified observations and supplied reference ranges.
+  - `src/modules/knowledge/` & `src/modules/rag/`: Version-controlled CBC concept, source, and chunk store (`knowledge/`) serving only `APPROVED` medical content.
+  - `src/modules/ai/`: Allowlist-filtered Gemini client, schema/safety/contradiction validator (`explanation.schema.ts`), deterministic `comparisonExplanation` builder, and process-local `ExplanationJobCache` for idempotent retry deduplication.
+  - `src/modules/privacy/`: Recursive log redaction (`sanitizeForSafeLogging`) and strict AI payload allowlisting (`buildAllowlistedAiObservationPayload`).
 
-## Quick Start
+---
+
+## Setup & Environment Variables
 
 ```bash
 cp .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
-- Backend API: `http://localhost:4000/api/v1/health`
-- Frontend Shell: `http://localhost:5173`
+- **Frontend (Vite):** `http://localhost:5173`
+- **Backend API:** `http://localhost:4000/api/v1/health`
 
-## Verification Commands
+Key environment variables (validated via `server/src/config/env.ts` — never put `GEMINI_API_KEY` in `client/`):
+
+| Variable                      | Default                 | Purpose                                                                                                      |
+| ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`                    | `development`           | Runtime environment (`development \| test \| production`)                                                    |
+| `PORT`                        | `4000`                  | Backend HTTP port                                                                                            |
+| `CORS_ORIGIN`                 | `http://localhost:5173` | Comma-separated allowed frontend origins                                                                     |
+| `LOG_LEVEL`                   | `info`                  | Logging verbosity (`error \| warn \| info \| debug`)                                                         |
+| `KNOWLEDGE_DATA_DIR`          | `knowledge`             | Directory containing CBC concepts, chunks, and sources                                                       |
+| `GEMINI_API_KEY`              | _(unset)_               | Backend-only Gemini API key; when unset or knowledge is unapproved, Clario serves safe fallback explanations |
+| `GEMINI_MODEL`                | `gemini-2.5-flash`      | Gemini model ID                                                                                              |
+| `GEMINI_TIMEOUT_MS`           | `15000`                 | Per-attempt Gemini HTTP timeout (ms)                                                                         |
+| `GEMINI_MAX_RETRIES`          | `1`                     | Retry attempts for transient Gemini HTTP failures (`429`, `5xx`)                                             |
+| `AI_RATE_LIMIT_MAX`           | `30`                    | Max requests per IP within `AI_RATE_LIMIT_WINDOW_MS`                                                         |
+| `AI_RATE_LIMIT_WINDOW_MS`     | `60000`                 | Explanation rate-limit window (ms)                                                                           |
+| `SESSION_TTL_MS`              | `1800000`               | Temporary report session TTL (ms, default 30 min)                                                            |
+| `SESSION_CLEANUP_INTERVAL_MS` | `300000`                | Periodic expired-session sweep interval (ms, default 5 min)                                                  |
+
+---
+
+## Medical Safety & Privacy Boundaries
+
+- **Educational Only / Not Clinical Validation:** Clario does not diagnose conditions, predict diseases, prescribe treatment, or replace a qualified healthcare professional. Bundled knowledge datasets (`knowledge/`) have not undergone live clinical validation unless marked `APPROVED`.
+- **Deterministic Range Authority:** Gemini never computes or overrides `comparisonStatus` or `comparisonExplanation`. Unverified, unmapped, incompatible-unit, or missing-range observations always resolve to `NOT_ASSESSED`.
+- **Privacy & Session Lifecycle:** Report data lives in ephemeral server memory and React memory (never `localStorage` or disk temp files) and requires `x-session-token` on every session endpoint. Explicit deletion removes session data and cached jobs from Clario application memory; third-party retention (such as requests sent to Google's Gemini API when configured) is governed by the external provider's policies rather than Clario's session store.
+
+---
+
+## PDF / OCR & Deployment Limitations
+
+- **Digital PDFs Only (No OCR):** PDF extraction via `unpdf` requires selectable text (max `5 MB`, max `20` pages). Scanned image-only PDFs return a clear error directing the user to manual entry.
+- **Process-Local State:** Both `ReportSessionStore` and `ExplanationJobCache` are in-memory and **process-local**. Multi-instance horizontal scaling without sticky sessions or a shared external store (e.g., Redis) will not share sessions or retry deduplication across processes.
+
+---
+
+## Verification & Documentation
+
+CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` on pushes and pull requests to `main`.
 
 ```bash
-npm run lint
 npm run format:check
+npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
 
-## API Testing with Postman
+Additional documentation:
 
-1. Start the backend server: `npm run dev:server`
-2. Import [Clario.postman_collection.json](docs/postman/Clario.postman_collection.json) and [Clario.local.postman_environment.json](docs/postman/Clario.local.postman_environment.json) into Postman.
-3. Select the **Clario Local** environment and run the collection.
-4. Do not add API keys, secrets, or patient information to exported Postman collections.
+- [Architecture](docs/ARCHITECTURE.md)
+- [API Specification](docs/API.md)
+- [Security](docs/SECURITY.md)
+- [Testing](docs/TESTING.md)
+- [Postman Collection](docs/postman/Clario.postman_collection.json)

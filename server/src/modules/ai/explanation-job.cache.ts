@@ -42,7 +42,7 @@ export interface ExplanationJobCache {
     observations: readonly ExtractedObservation[],
     compute: () => Promise<SessionExplanationResult>,
   ): Promise<SessionExplanationResult>;
-  invalidate(sessionId: string): void;
+  invalidate(sessionId: string, expectedFingerprint?: string): void;
   size(): number;
 }
 
@@ -51,20 +51,44 @@ export interface ExplanationJobCache {
  * Prevents duplicate AI work when overlapping or retried client requests occur within
  * the same server process. In a multi-instance deployment, a shared store (e.g. Redis)
  * would be required for cross-instance deduplication.
+ *
+ * Eviction rule:
+ * - Never evicts an IN_FLIGHT job.
+ * - When full, evicts the oldest COMPLETED entry (in completion/insertion order).
+ * - If all maxEntries slots are occupied by active IN_FLIGHT jobs, runs `compute()`
+ *   uncached without growing memory beyond `maxEntries` or disrupting active jobs.
  */
 export function createProcessLocalExplanationJobCache(
   maxEntries: number = DEFAULT_MAX_CACHED_EXPLANATION_SESSIONS,
 ): ExplanationJobCache {
   const jobsBySession = new Map<string, ExplanationJobEntry>();
 
-  function setBounded(sessionId: string, entry: ExplanationJobEntry): void {
-    if (!jobsBySession.has(sessionId) && jobsBySession.size >= maxEntries) {
-      const oldestKey = jobsBySession.keys().next().value;
-      if (oldestKey !== undefined) {
-        jobsBySession.delete(oldestKey);
+  function findOldestCompletedKey(): string | undefined {
+    for (const [key, entry] of jobsBySession.entries()) {
+      if (entry.status === 'COMPLETED') {
+        return key;
       }
     }
+    return undefined;
+  }
+
+  function tryStoreEntry(sessionId: string, entry: ExplanationJobEntry): boolean {
+    if (maxEntries <= 0) {
+      return false;
+    }
+
+    if (!jobsBySession.has(sessionId) && jobsBySession.size >= maxEntries) {
+      const oldestCompletedKey = findOldestCompletedKey();
+      if (oldestCompletedKey === undefined) {
+        return false;
+      }
+      jobsBySession.delete(oldestCompletedKey);
+    }
+
+    // Re-insert so COMPLETED entries track recency for FIFO completed eviction.
+    jobsBySession.delete(sessionId);
     jobsBySession.set(sessionId, entry);
+    return true;
   }
 
   return {
@@ -90,7 +114,7 @@ export function createProcessLocalExplanationJobCache(
           const computed = await compute();
           const current = jobsBySession.get(sessionId);
           if (current?.status === 'IN_FLIGHT' && current.promise === jobHolder.promise) {
-            setBounded(sessionId, {
+            tryStoreEntry(sessionId, {
               fingerprint,
               status: 'COMPLETED',
               result: computed,
@@ -107,7 +131,9 @@ export function createProcessLocalExplanationJobCache(
       })();
 
       jobHolder.promise = jobPromise;
-      setBounded(sessionId, {
+      // Attempt to register IN_FLIGHT; if all maxEntries slots are IN_FLIGHT, run uncached
+      // without evicting active jobs or breaching the maxEntries memory bound.
+      tryStoreEntry(sessionId, {
         fingerprint,
         status: 'IN_FLIGHT',
         promise: jobPromise,
@@ -116,7 +142,13 @@ export function createProcessLocalExplanationJobCache(
       return jobPromise;
     },
 
-    invalidate(sessionId: string): void {
+    invalidate(sessionId: string, expectedFingerprint?: string): void {
+      if (expectedFingerprint !== undefined) {
+        const current = jobsBySession.get(sessionId);
+        if (current === undefined || current.fingerprint !== expectedFingerprint) {
+          return;
+        }
+      }
       jobsBySession.delete(sessionId);
     },
 

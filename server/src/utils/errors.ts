@@ -3,6 +3,7 @@ export type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'PAYLOAD_TOO_LARGE'
   | 'RATE_LIMITED'
   | 'AI_UNAVAILABLE'
@@ -77,6 +78,16 @@ export class NotFoundError extends AppError {
       message,
       statusCode: 404,
       code: 'NOT_FOUND',
+    });
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message = 'Resource conflict') {
+    super({
+      message,
+      statusCode: 409,
+      code: 'CONFLICT',
     });
   }
 }

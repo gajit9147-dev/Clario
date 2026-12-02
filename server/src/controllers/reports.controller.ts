@@ -15,8 +15,10 @@ import {
 } from '../modules/extraction/index.js';
 import { SessionAccessDeniedError, type ReportSessionStore } from '../modules/ingestion/index.js';
 import type { NormalizationService } from '../modules/normalization/index.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { sendSuccess } from '../utils/response.js';
+
+const MAX_EXPLANATION_SNAPSHOT_ATTEMPTS = 3;
 
 interface ValidatedLocals<TParams = unknown, TBody = unknown> {
   params?: TParams;
@@ -237,44 +239,47 @@ export function createReportsController(deps: {
       const token = readSessionAccessToken(req);
 
       try {
-        let currentSession = deps.sessionStore.getSession(sessionId, token);
-        let targetFingerprint = buildObservationsFingerprint(currentSession.observations);
+        for (let attempt = 0; attempt < MAX_EXPLANATION_SNAPSHOT_ATTEMPTS; attempt += 1) {
+          const snapshotSession = deps.sessionStore.getSession(sessionId, token);
+          const targetFingerprint = buildObservationsFingerprint(snapshotSession.observations);
 
-        let result = await jobCache.runOrReuse(sessionId, currentSession.observations, async () => {
-          const analysisResults = deps.analysisService.analyzeObservations(
-            currentSession.observations,
+          const result = await jobCache.runOrReuse(
+            sessionId,
+            snapshotSession.observations,
+            async () => {
+              const analysisResults = deps.analysisService.analyzeObservations(
+                snapshotSession.observations,
+              );
+              const explanations =
+                await deps.explanationService.explainAnalysisResults(analysisResults);
+              return { analysisResults, explanations };
+            },
           );
-          const explanations =
-            await deps.explanationService.explainAnalysisResults(analysisResults);
-          return { analysisResults, explanations };
-        });
 
-        // Re-verify session existence and unchanged observations after async completion
-        // to ensure mutated or deleted sessions never emit stale results.
-        const latestSession = deps.sessionStore.getSession(sessionId, token);
-        const latestFingerprint = buildObservationsFingerprint(latestSession.observations);
-        if (latestFingerprint !== targetFingerprint) {
-          jobCache.invalidate(sessionId);
-          currentSession = latestSession;
-          targetFingerprint = latestFingerprint;
-          result = await jobCache.runOrReuse(sessionId, currentSession.observations, async () => {
-            const analysisResults = deps.analysisService.analyzeObservations(
-              currentSession.observations,
-            );
-            const explanations =
-              await deps.explanationService.explainAnalysisResults(analysisResults);
-            return { analysisResults, explanations };
-          });
-          deps.sessionStore.getSession(sessionId, token);
+          // Re-verify session existence, authorization, and matching observation snapshot
+          // after EVERY asynchronous computation to ensure outdated or deleted snapshots
+          // are never returned.
+          const verifiedSession = deps.sessionStore.getSession(sessionId, token);
+          const postFingerprint = buildObservationsFingerprint(verifiedSession.observations);
+
+          if (postFingerprint === targetFingerprint) {
+            if (!res.writableEnded) {
+              sendSuccess(res, 200, {
+                sessionId: verifiedSession.sessionId,
+                analysisResults: result.analysisResults,
+                explanations: result.explanations,
+              });
+            }
+            return;
+          }
+
+          jobCache.invalidate(sessionId, targetFingerprint);
         }
 
-        if (!res.writableEnded) {
-          sendSuccess(res, 200, {
-            sessionId: latestSession.sessionId,
-            analysisResults: result.analysisResults,
-            explanations: result.explanations,
-          });
-        }
+        jobCache.invalidate(sessionId);
+        throw new ConflictError(
+          'Session observations were modified concurrently while explanations were generating; please retry after completing edits.',
+        );
       } catch (err) {
         forwardSessionError(err, next, () => {
           jobCache.invalidate(sessionId);

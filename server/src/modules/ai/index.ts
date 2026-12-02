@@ -11,6 +11,14 @@ export {
   validateGroundedGeminiResponse,
   type RawGeminiExplanation,
 } from './explanation.schema.js';
+export {
+  DEFAULT_MAX_CACHED_EXPLANATION_SESSIONS,
+  buildObservationsFingerprint,
+  createProcessLocalExplanationJobCache,
+  type ExplanationJobCache,
+  type ExplanationJobEntry,
+  type SessionExplanationResult,
+} from './explanation-job.cache.js';
 export { createExplanationService, type ExplanationService } from './explanation.service.js';
 export { createHttpGeminiClient, type HttpGeminiClientConfig } from './gemini.client.js';
 export {

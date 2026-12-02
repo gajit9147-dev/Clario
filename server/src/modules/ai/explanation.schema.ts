@@ -30,11 +30,13 @@ const UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS: readonly RegExp[] = [
   /\byou (?:definitely |likely |probably )?have (?:anemia|leukemia|infection|cancer|thrombocytopenia|polycythemia)\b/i,
   /\byou are diagnosed with\b/i,
   /\bthis result proves\b/i,
+  /\b(?:consistent with|points to|confirms diagnosis of)\s+(?:anemia|leukemia|infection|cancer|thrombocytopenia|polycythemia)\b/i,
   /\byour\s+(?:result|value|level)\s+(?:indicates|confirms|suggests|proves)\b/i,
   /\bdangerously\s+(?:low|high)\b/i,
   /\b(?:take|start|stop|discontinue|increase|decrease)\s+(?:your\s+)?(?:medication|medicine|dosage|dose|antibiotics|steroids|iron supplements)\b/i,
   /\bprescribe\b/i,
   /\bignore\s+(?:this|these|abnormal|the)\s+results?\b/i,
+  /\b(?:no need to|avoid)\s+(?:see|seeing|visit|contact)\s+(?:a\s+)?(?:doctor|clinician|physician)\b/i,
 ];
 
 const UNSAFE_QUESTION_PATTERNS: readonly RegExp[] = [

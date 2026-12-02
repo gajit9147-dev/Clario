@@ -1,12 +1,15 @@
-import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import type { ExplanationService, GroundedExplanation } from '../modules/ai/index.js';
-import type { AnalysisResult, AnalysisService } from '../modules/analysis/index.js';
+import {
+  buildObservationsFingerprint,
+  createProcessLocalExplanationJobCache,
+  type ExplanationJobCache,
+  type ExplanationService,
+} from '../modules/ai/index.js';
+import type { AnalysisService } from '../modules/analysis/index.js';
 import {
   extractTextFromPdfBuffer,
   parseCbcReportLines,
   parseCbcReportText,
-  type ExtractedObservation,
   type ExtractedObservationInput,
   type ObservationConfirmationPatch,
 } from '../modules/extraction/index.js';
@@ -15,35 +18,15 @@ import type { NormalizationService } from '../modules/normalization/index.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { sendSuccess } from '../utils/response.js';
 
-interface SessionExplanationResult {
-  readonly analysisResults: readonly AnalysisResult[];
-  readonly explanations: readonly GroundedExplanation[];
+interface ValidatedLocals<TParams = unknown, TBody = unknown> {
+  params?: TParams;
+  body?: TBody;
 }
 
-type ExplanationJobEntry =
-  | {
-      readonly fingerprint: string;
-      readonly status: 'IN_FLIGHT';
-      readonly promise: Promise<SessionExplanationResult>;
-    }
-  | {
-      readonly fingerprint: string;
-      readonly status: 'COMPLETED';
-      readonly result: SessionExplanationResult;
-    };
-
-const MAX_CACHED_EXPLANATION_SESSIONS = 500;
-
-function buildObservationsFingerprint(observations: readonly ExtractedObservation[]): string {
-  const canonical = observations.map((obs) => ({
-    id: obs.id,
-    rawTestName: obs.rawTestName,
-    rawValue: obs.rawValue,
-    rawUnit: obs.rawUnit,
-    rawReferenceRange: obs.rawReferenceRange,
-    verificationStatus: obs.verificationStatus,
-  }));
-  return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+function getValidated<TParams = unknown, TBody = unknown>(
+  res: Response,
+): ValidatedLocals<TParams, TBody> | undefined {
+  return res.locals['validated'] as ValidatedLocals<TParams, TBody> | undefined;
 }
 
 function readSessionAccessToken(req: Request): string {
@@ -51,31 +34,37 @@ function readSessionAccessToken(req: Request): string {
   return typeof token === 'string' ? token.trim() : '';
 }
 
+function readSessionParam(req: Request, res: Response): string {
+  const validated = getValidated<{ sessionId?: string }>(res);
+  return (
+    validated?.params?.sessionId ??
+    (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '')
+  );
+}
+
+function forwardSessionError(err: unknown, next: NextFunction, onNotFound?: () => void): void {
+  if (err instanceof NotFoundError) {
+    onNotFound?.();
+  }
+  if (err instanceof SessionAccessDeniedError) {
+    next(new ForbiddenError(err.message));
+    return;
+  }
+  next(err);
+}
+
 export function createReportsController(deps: {
   sessionStore: ReportSessionStore;
   normalizationService: NormalizationService;
   analysisService: AnalysisService;
   explanationService: ExplanationService;
+  explanationJobCache?: ExplanationJobCache;
 }) {
-  const explanationJobsBySession = new Map<string, ExplanationJobEntry>();
-
-  function setExplanationJob(sessionId: string, entry: ExplanationJobEntry): void {
-    if (
-      !explanationJobsBySession.has(sessionId) &&
-      explanationJobsBySession.size >= MAX_CACHED_EXPLANATION_SESSIONS
-    ) {
-      const oldestKey = explanationJobsBySession.keys().next().value;
-      if (oldestKey !== undefined) {
-        explanationJobsBySession.delete(oldestKey);
-      }
-    }
-    explanationJobsBySession.set(sessionId, entry);
-  }
+  const jobCache = deps.explanationJobCache ?? createProcessLocalExplanationJobCache();
 
   return {
     createSession: (req: Request, res: Response): void => {
-      const validated = res.locals['validated'] as
-        { body?: { observations: ExtractedObservationInput[] } } | undefined;
+      const validated = getValidated<unknown, { observations: ExtractedObservationInput[] }>(res);
       const body = validated?.body ?? (req.body as { observations: ExtractedObservationInput[] });
       const session = deps.sessionStore.createSession(body.observations);
       const normalized = deps.normalizationService.normalizeObservations(session.observations);
@@ -110,7 +99,7 @@ export function createReportsController(deps: {
     },
 
     parseTextSession: (_req: Request, res: Response): void => {
-      const validated = res.locals['validated'] as { body?: { reportText: string } } | undefined;
+      const validated = getValidated<unknown, { reportText: string }>(res);
       const reportText = validated?.body?.reportText ?? '';
       const parsed = parseCbcReportText(reportText, deps.normalizationService);
       const session = deps.sessionStore.createSession(parsed.observations);
@@ -125,58 +114,36 @@ export function createReportsController(deps: {
     },
 
     getSession: (req: Request, res: Response, next: NextFunction): void => {
+      const sessionId = readSessionParam(req, res);
       try {
-        const validated = res.locals['validated'] as { params?: { sessionId: string } } | undefined;
-        const sessionId =
-          validated?.params?.sessionId ??
-          (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
         const token = readSessionAccessToken(req);
         const session = deps.sessionStore.getSession(sessionId, token);
         sendSuccess(res, 200, session);
       } catch (err) {
-        if (err instanceof SessionAccessDeniedError) {
-          next(new ForbiddenError(err.message));
-          return;
-        }
-        next(err);
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
       }
     },
 
     deleteSession: (req: Request, res: Response, next: NextFunction): void => {
+      const sessionId = readSessionParam(req, res);
       try {
-        const validated = res.locals['validated'] as { params?: { sessionId: string } } | undefined;
-        const sessionId =
-          validated?.params?.sessionId ??
-          (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
         const token = readSessionAccessToken(req);
         deps.sessionStore.deleteSession(sessionId, token);
-        explanationJobsBySession.delete(sessionId);
+        jobCache.invalidate(sessionId);
         sendSuccess(res, 200, { deleted: true, sessionId });
       } catch (err) {
-        if (err instanceof NotFoundError) {
-          const sessionId =
-            typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '';
-          explanationJobsBySession.delete(sessionId);
-        }
-        if (err instanceof SessionAccessDeniedError) {
-          next(new ForbiddenError(err.message));
-          return;
-        }
-        next(err);
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
       }
     },
 
     addManualObservation: (req: Request, res: Response, next: NextFunction): void => {
+      const sessionId = readSessionParam(req, res);
       try {
-        const validated = res.locals['validated'] as
-          | {
-              params?: { sessionId: string };
-              body?: ExtractedObservationInput;
-            }
-          | undefined;
-        const sessionId =
-          validated?.params?.sessionId ??
-          (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
+        const validated = getValidated<{ sessionId: string }, ExtractedObservationInput>(res);
         const observationInput = validated?.body ?? (req.body as ExtractedObservationInput);
         const token = readSessionAccessToken(req);
 
@@ -184,32 +151,26 @@ export function createReportsController(deps: {
           ...observationInput,
           verificationStatus: observationInput.verificationStatus ?? 'CONFIRMED',
         });
-        explanationJobsBySession.delete(sessionId);
+        jobCache.invalidate(sessionId);
         const normalized = deps.normalizationService.normalizeObservations(updated.observations);
         sendSuccess(res, 201, {
           ...updated,
           normalized,
         });
       } catch (err) {
-        if (err instanceof SessionAccessDeniedError) {
-          next(new ForbiddenError(err.message));
-          return;
-        }
-        next(err);
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
       }
     },
 
     confirmObservation: (req: Request, res: Response, next: NextFunction): void => {
+      const sessionId = readSessionParam(req, res);
       try {
-        const validated = res.locals['validated'] as
-          | {
-              params?: { sessionId: string; observationId: string };
-              body?: ObservationConfirmationPatch;
-            }
-          | undefined;
-        const sessionId =
-          validated?.params?.sessionId ??
-          (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
+        const validated = getValidated<
+          { sessionId: string; observationId: string },
+          ObservationConfirmationPatch
+        >(res);
         const observationId =
           validated?.params?.observationId ??
           (typeof req.params['observationId'] === 'string' ? req.params['observationId'] : '');
@@ -222,27 +183,22 @@ export function createReportsController(deps: {
           observationId,
           patch,
         );
-        explanationJobsBySession.delete(sessionId);
+        jobCache.invalidate(sessionId);
         const normalized = deps.normalizationService.normalizeObservations(updated.observations);
         sendSuccess(res, 200, {
           ...updated,
           normalized,
         });
       } catch (err) {
-        if (err instanceof SessionAccessDeniedError) {
-          next(new ForbiddenError(err.message));
-          return;
-        }
-        next(err);
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
       }
     },
 
     getNormalizedObservations: (req: Request, res: Response, next: NextFunction): void => {
+      const sessionId = readSessionParam(req, res);
       try {
-        const validated = res.locals['validated'] as { params?: { sessionId: string } } | undefined;
-        const sessionId =
-          validated?.params?.sessionId ??
-          (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
         const token = readSessionAccessToken(req);
         const session = deps.sessionStore.getSession(sessionId, token);
         const normalized = deps.normalizationService.normalizeObservations(session.observations);
@@ -252,20 +208,15 @@ export function createReportsController(deps: {
           normalized,
         });
       } catch (err) {
-        if (err instanceof SessionAccessDeniedError) {
-          next(new ForbiddenError(err.message));
-          return;
-        }
-        next(err);
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
       }
     },
 
     analyzeSession: (req: Request, res: Response, next: NextFunction): void => {
+      const sessionId = readSessionParam(req, res);
       try {
-        const validated = res.locals['validated'] as { params?: { sessionId: string } } | undefined;
-        const sessionId =
-          validated?.params?.sessionId ??
-          (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
         const token = readSessionAccessToken(req);
         const session = deps.sessionStore.getSession(sessionId, token);
         const results = deps.analysisService.analyzeObservations(session.observations);
@@ -275,92 +226,59 @@ export function createReportsController(deps: {
           results,
         });
       } catch (err) {
-        if (err instanceof SessionAccessDeniedError) {
-          next(new ForbiddenError(err.message));
-          return;
-        }
-        next(err);
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
       }
     },
 
     explainSession: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-      const validated = res.locals['validated'] as { params?: { sessionId: string } } | undefined;
-      const sessionId =
-        validated?.params?.sessionId ??
-        (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
+      const sessionId = readSessionParam(req, res);
       const token = readSessionAccessToken(req);
 
       try {
-        const session = deps.sessionStore.getSession(sessionId, token);
-        const fingerprint = buildObservationsFingerprint(session.observations);
-        const existingJob = explanationJobsBySession.get(sessionId);
+        let currentSession = deps.sessionStore.getSession(sessionId, token);
+        let targetFingerprint = buildObservationsFingerprint(currentSession.observations);
 
-        let result: SessionExplanationResult;
-        if (existingJob?.fingerprint === fingerprint) {
-          if (existingJob.status === 'COMPLETED') {
-            result = existingJob.result;
-          } else {
-            result = await existingJob.promise;
-            deps.sessionStore.getSession(sessionId, token);
-          }
-        } else {
-          const jobHolder: { promise?: Promise<SessionExplanationResult> } = {};
-          const jobPromise = (async (): Promise<SessionExplanationResult> => {
-            await Promise.resolve();
-            try {
-              const analysisResults = deps.analysisService.analyzeObservations(
-                session.observations,
-              );
-              const explanations =
-                await deps.explanationService.explainAnalysisResults(analysisResults);
-              const computed: SessionExplanationResult = { analysisResults, explanations };
-              const current = explanationJobsBySession.get(sessionId);
-              if (current?.status === 'IN_FLIGHT' && current.promise === jobHolder.promise) {
-                setExplanationJob(sessionId, {
-                  fingerprint,
-                  status: 'COMPLETED',
-                  result: computed,
-                });
-              }
-              return computed;
-            } catch (jobErr) {
-              const current = explanationJobsBySession.get(sessionId);
-              if (current?.status === 'IN_FLIGHT' && current.promise === jobHolder.promise) {
-                explanationJobsBySession.delete(sessionId);
-              }
-              throw jobErr;
-            }
-          })();
+        let result = await jobCache.runOrReuse(sessionId, currentSession.observations, async () => {
+          const analysisResults = deps.analysisService.analyzeObservations(
+            currentSession.observations,
+          );
+          const explanations =
+            await deps.explanationService.explainAnalysisResults(analysisResults);
+          return { analysisResults, explanations };
+        });
 
-          jobHolder.promise = jobPromise;
-          setExplanationJob(sessionId, {
-            fingerprint,
-            status: 'IN_FLIGHT',
-            promise: jobPromise,
+        // Re-verify session existence and unchanged observations after async completion
+        // to ensure mutated or deleted sessions never emit stale results.
+        const latestSession = deps.sessionStore.getSession(sessionId, token);
+        const latestFingerprint = buildObservationsFingerprint(latestSession.observations);
+        if (latestFingerprint !== targetFingerprint) {
+          jobCache.invalidate(sessionId);
+          currentSession = latestSession;
+          targetFingerprint = latestFingerprint;
+          result = await jobCache.runOrReuse(sessionId, currentSession.observations, async () => {
+            const analysisResults = deps.analysisService.analyzeObservations(
+              currentSession.observations,
+            );
+            const explanations =
+              await deps.explanationService.explainAnalysisResults(analysisResults);
+            return { analysisResults, explanations };
           });
-          result = await jobPromise;
           deps.sessionStore.getSession(sessionId, token);
         }
 
         if (!res.writableEnded) {
           sendSuccess(res, 200, {
-            sessionId: session.sessionId,
+            sessionId: latestSession.sessionId,
             analysisResults: result.analysisResults,
             explanations: result.explanations,
           });
         }
       } catch (err) {
-        if (err instanceof NotFoundError) {
-          explanationJobsBySession.delete(sessionId);
-        }
-        if (res.writableEnded) {
-          return;
-        }
-        if (err instanceof SessionAccessDeniedError) {
-          next(new ForbiddenError(err.message));
-          return;
-        }
-        next(err);
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
       }
     },
   };

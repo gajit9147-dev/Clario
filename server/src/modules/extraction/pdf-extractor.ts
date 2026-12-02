@@ -2,6 +2,7 @@ import { extractTextItems, inspectPages } from 'unpdf';
 import { BadRequestError } from '../../utils/errors.js';
 
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+export const MAX_PDF_PAGES = 20;
 const PDF_MAGIC_HEADER = '%PDF-';
 
 export interface PdfExtractionResult {
@@ -70,7 +71,19 @@ export async function extractTextFromPdfBuffer(buffer: Buffer): Promise<PdfExtra
   assertValidPdfBuffer(buffer);
 
   try {
+    const pageInspection = await inspectPages(new Uint8Array(buffer));
+    if (pageInspection.totalPages > MAX_PDF_PAGES) {
+      throw new BadRequestError(
+        `Uploaded PDF exceeds maximum allowed limit of ${String(MAX_PDF_PAGES)} pages`,
+      );
+    }
+
     const extracted = await extractTextItems(new Uint8Array(buffer));
+    if (extracted.totalPages > MAX_PDF_PAGES) {
+      throw new BadRequestError(
+        `Uploaded PDF exceeds maximum allowed limit of ${String(MAX_PDF_PAGES)} pages`,
+      );
+    }
 
     const lines: string[] = [];
     for (const pageItems of extracted.items) {
@@ -79,7 +92,6 @@ export async function extractTextFromPdfBuffer(buffer: Buffer): Promise<PdfExtra
 
     const fullText = lines.join('\n').trim();
     if (fullText.length === 0) {
-      const pageInspection = await inspectPages(new Uint8Array(buffer));
       const hasImages = pageInspection.pages.some((p) => p.imageCount > 0);
       throw new BadRequestError(
         hasImages

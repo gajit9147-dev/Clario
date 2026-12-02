@@ -9,6 +9,7 @@ export {
 } from './extraction.types.js';
 export {
   MAX_PDF_BYTES,
+  MAX_PDF_PAGES,
   assertValidPdfBuffer,
   extractTextFromPdfBuffer,
   type PdfExtractionResult,

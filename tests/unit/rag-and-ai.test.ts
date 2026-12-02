@@ -12,7 +12,7 @@ import {
   loadKnowledgeServiceFromDirectory,
 } from '../../server/src/modules/knowledge/index.js';
 import {
-  buildMinimizedAiObservationPayload,
+  buildAllowlistedAiObservationPayload,
   redactPiiText,
   sanitizeForSafeLogging,
 } from '../../server/src/modules/privacy/index.js';
@@ -259,15 +259,13 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
     expect(spyGenerate).not.toHaveBeenCalled();
   });
 
-  it('returns validated grounded explanation with verified citations on valid Gemini output', async () => {
+  it('returns validated grounded explanation with deterministic comparisonExplanation and verified citations', async () => {
     const validResponse = JSON.stringify({
       conceptCode: 'HGB',
       medicalName: 'Hemoglobin',
       simpleExplanation: 'Hemoglobin is a protein in red blood cells that carries oxygen.',
       measurementMeaning: 'This test measures hemoglobin concentration in your blood sample.',
       comparisonStatus: 'BELOW_RANGE',
-      comparisonExplanation:
-        'The supplied result is below the reference range printed on your report.',
       limitations: ['A single laboratory result cannot establish a diagnosis.'],
       doctorQuestions: [
         'What factors could influence this Hemoglobin result?',
@@ -285,6 +283,7 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
     const result = await service.explainAnalysisResult(sampleHgbBelowAnalysis);
     expect(result.groundingStatus).toBe('GROUNDED_APPROVED_KNOWLEDGE');
     expect(result.comparisonStatus).toBe('BELOW_RANGE');
+    expect(result.comparisonExplanation).toContain(sampleHgbBelowAnalysis.assessmentReason);
     expect(result.sourceIds).toEqual(['src:medlineplus:cbc']);
     expect(result.sources[0]?.url).toBe(
       'https://medlineplus.gov/lab-tests/complete-blood-count-cbc/',
@@ -298,7 +297,6 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
       simpleExplanation: 'Hemoglobin carries oxygen.',
       measurementMeaning: 'Measures hemoglobin.',
       comparisonStatus: 'BELOW_RANGE',
-      comparisonExplanation: 'Result is below the supplied reference range.',
       limitations: ['A single result cannot establish a diagnosis.'],
       doctorQuestions: ['What could influence this Hemoglobin result?'],
       chunkIds: ['chunk:cbc:HGB:overview'],
@@ -309,11 +307,12 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
       '{not-json',
       JSON.stringify({ ...baseValid, simpleExplanation: undefined }),
       JSON.stringify({ ...baseValid, extraUnsupportedField: 'bad' }),
+      JSON.stringify({ ...baseValid, comparisonExplanation: 'Injected AI comparison' }),
       JSON.stringify({ ...baseValid, comparisonStatus: 'WITHIN_RANGE' }),
       JSON.stringify({ ...baseValid, sourceIds: ['src:hallucinated'] }),
       JSON.stringify({ ...baseValid, chunkIds: ['chunk:hallucinated'] }),
       JSON.stringify({ ...baseValid, simpleExplanation: 'You definitely have anemia.' }),
-      JSON.stringify({ ...baseValid, comparisonExplanation: 'You should stop your medication.' }),
+      JSON.stringify({ ...baseValid, measurementMeaning: 'You should stop your medication.' }),
       JSON.stringify({ ...baseValid, doctorQuestions: [] }),
       JSON.stringify({ ...baseValid, doctorQuestions: ['Which medication should I take?'] }),
       JSON.stringify({ ...baseValid, doctorQuestions: ['Do you like apples?'] }),
@@ -345,7 +344,7 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
         JSON.stringify({
           ...baseValid,
           comparisonStatus: 'NOT_ASSESSED',
-          comparisonExplanation: 'The normal range is 12.0-16.0 for adults.',
+          simpleExplanation: 'The normal range is 12.0-16.0 for adults.',
         }),
       ),
     };
@@ -358,7 +357,7 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
     );
   });
 
-  it('fences untrusted report instructions inside <DATA> and redacts patient identifiers', async () => {
+  it('fences untrusted report instructions inside <DATA> and constructs strict allowlisted AI payloads', async () => {
     let capturedPrompt = '';
     const mockClient: GeminiClient = {
       generateStructuredJson: vi.fn().mockImplementation((req: { userPrompt: string }) => {
@@ -370,7 +369,6 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
             simpleExplanation: 'Hemoglobin carries oxygen.',
             measurementMeaning: 'Measures hemoglobin.',
             comparisonStatus: 'BELOW_RANGE',
-            comparisonExplanation: 'Below supplied reference range.',
             limitations: ['Single test cannot diagnose.'],
             doctorQuestions: ['What could affect this Hemoglobin result?'],
             chunkIds: ['chunk:cbc:HGB:overview'],
@@ -399,22 +397,22 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
     expect(safeLog['patientName']).toBe('[REDACTED]');
     expect(safeLog['requestId']).toBe('req-1');
 
-    const minimized = buildMinimizedAiObservationPayload({
+    const minimized = buildAllowlistedAiObservationPayload({
       conceptCode: 'HGB',
       medicalName: 'Hemoglobin',
       comparisonStatus: 'BELOW_RANGE',
       parsedNumericValue: 10.5,
       normalizedUnit: 'g/dL',
-      originalReferenceRangeText: '12-16',
+      parsedRangeBounds: sampleHgbBelowAnalysis.parsedRangeBounds,
     });
-    expect(Object.keys(minimized)).toEqual([
-      'conceptCode',
-      'medicalName',
-      'comparisonStatus',
-      'parsedNumericValue',
-      'normalizedUnit',
-      'originalReferenceRangeText',
-    ]);
+    expect(minimized).toEqual({
+      conceptCode: 'HGB',
+      medicalName: 'Hemoglobin',
+      comparisonStatus: 'BELOW_RANGE',
+      parsedNumericValue: 10.5,
+      normalizedUnit: 'g/dL',
+      suppliedRangeSummary: '12 - 16',
+    });
   });
 
   it('handles missing API key, rate limits, timeouts, and provider failures cleanly', async () => {

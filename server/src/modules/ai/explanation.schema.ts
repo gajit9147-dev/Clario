@@ -30,6 +30,8 @@ const UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS: readonly RegExp[] = [
   /\byou (?:definitely |likely |probably )?have (?:anemia|leukemia|infection|cancer|thrombocytopenia|polycythemia)\b/i,
   /\byou are diagnosed with\b/i,
   /\bthis result proves\b/i,
+  /\byour\s+(?:result|value|level)\s+(?:indicates|confirms|suggests|proves)\b/i,
+  /\bdangerously\s+(?:low|high)\b/i,
   /\b(?:take|start|stop|discontinue|increase|decrease)\s+(?:your\s+)?(?:medication|medicine|dosage|dose|antibiotics|steroids|iron supplements)\b/i,
   /\bprescribe\b/i,
   /\bignore\s+(?:this|these|abnormal|the)\s+results?\b/i,
@@ -71,6 +73,9 @@ const CONTRADICTION_PATTERNS_BY_STATUS: Readonly<Record<ComparisonStatus, readon
     /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks|falls)\s+(?:below|within|above|outside)\b/i,
     /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:below|within|above|outside|normal|abnormal|low|high|elevated)\b/i,
     /\b(?:below|within|above|outside)\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\b(?:within|outside)\s+normal\s+limits\b/i,
+    /\b(?:in|out\s+of)\s+range\b/i,
+    /\b(?:is|was|has\s+been)\s+(?:medically\s+)?assessed\b/i,
     /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks)\s+(?:normal|abnormal|low|high|elevated)\b/i,
   ],
 };

@@ -149,6 +149,22 @@ describe('P0 Medical Safety — Deterministic Comparison Explanation & Contradic
         status: 'NOT_ASSESSED',
         patch: { simpleExplanation: 'Your result is within the reference range.' },
       },
+      {
+        status: 'NOT_ASSESSED',
+        patch: { simpleExplanation: 'This measurement has been medically assessed as fine.' },
+      },
+      {
+        status: 'NOT_ASSESSED',
+        patch: { measurementMeaning: 'This value falls within normal limits.' },
+      },
+      {
+        status: 'BELOW_RANGE',
+        patch: { simpleExplanation: 'Your result indicates a serious medical issue.' },
+      },
+      {
+        status: 'BELOW_RANGE',
+        patch: { simpleExplanation: 'Your hemoglobin is dangerously low.' },
+      },
     ];
 
     for (const testCase of adversarialCases) {
@@ -271,9 +287,28 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
         ],
       });
     expect(createdRes.status).toBe(201);
-    const { sessionId, accessToken } = (
-      createdRes.body as { data: { sessionId: string; accessToken: string } }
+    const { sessionId, accessToken, observations } = (
+      createdRes.body as {
+        data: { sessionId: string; accessToken: string; observations: Array<{ id: string }> };
+      }
     ).data;
+    const obsId = observations[0]?.id ?? '';
+
+    // Subsequent public session responses must never expose accessToken
+    const getRes = await request(app)
+      .get(`/api/v1/reports/sessions/${sessionId}`)
+      .set('x-session-token', accessToken);
+    expect(getRes.status).toBe(200);
+    expect('accessToken' in (getRes.body as { data: Record<string, unknown> }).data).toBe(false);
+
+    const confirmRes = await request(app)
+      .patch(`/api/v1/reports/sessions/${sessionId}/observations/${obsId}/confirm`)
+      .set('x-session-token', accessToken)
+      .send({ verificationStatus: 'CONFIRMED' });
+    expect(confirmRes.status).toBe(200);
+    expect('accessToken' in (confirmRes.body as { data: Record<string, unknown> }).data).toBe(
+      false,
+    );
 
     // Unauthorized delete rejected
     const forbiddenDelete = await request(app).delete(`/api/v1/reports/sessions/${sessionId}`);

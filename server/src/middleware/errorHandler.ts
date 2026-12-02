@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { redactPiiText, sanitizeForSafeLogging } from '../modules/privacy/index.js';
 import { AppError, type ErrorCode, type ErrorDetail } from '../utils/errors.js';
 
 interface ErrorEnvelope {
@@ -69,8 +70,18 @@ export function createErrorHandler(nodeEnv: 'development' | 'test' | 'production
     }
 
     if (nodeEnv !== 'test') {
-      const safeMsg = err instanceof Error ? err.message : 'Unknown error';
-      console.error(`[${requestId}] Unhandled error: ${safeMsg}`);
+      const errorName = err instanceof Error ? err.name : 'Error';
+      const safeMsg =
+        nodeEnv === 'production'
+          ? errorName
+          : redactPiiText(err instanceof Error ? err.message : 'Unknown error');
+      const safeLog = sanitizeForSafeLogging({
+        requestId,
+        errorCode: 'INTERNAL_ERROR',
+      });
+      const loggedRequestId =
+        typeof safeLog['requestId'] === 'string' ? safeLog['requestId'] : requestId;
+      console.error(`[${loggedRequestId}] Unhandled error (${errorName}): ${safeMsg}`);
     }
 
     const payload: ErrorEnvelope = {

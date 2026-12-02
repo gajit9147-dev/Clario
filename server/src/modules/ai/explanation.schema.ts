@@ -1,0 +1,228 @@
+import { z } from 'zod';
+import { AppError } from '../../utils/errors.js';
+import type { AnalysisResult } from '../analysis/index.js';
+import type { ApprovedKnowledgeBundle } from '../rag/index.js';
+import type { GroundedExplanation, VerifiedSourceCitation } from './ai.types.js';
+import { CBC_EXPLANATION_PROMPT_VERSION } from './prompts/cbc-explanation.prompt.js';
+
+const nonEmptyTrimmed = z.string().trim().min(1, 'Must be a non-empty string');
+
+export const rawGeminiExplanationSchema = z
+  .object({
+    conceptCode: nonEmptyTrimmed,
+    medicalName: nonEmptyTrimmed,
+    simpleExplanation: nonEmptyTrimmed,
+    measurementMeaning: nonEmptyTrimmed,
+    comparisonStatus: z.enum(['BELOW_RANGE', 'WITHIN_RANGE', 'ABOVE_RANGE', 'NOT_ASSESSED']),
+    comparisonExplanation: nonEmptyTrimmed,
+    limitations: z.array(nonEmptyTrimmed).min(1, 'At least one limitation is required'),
+    doctorQuestions: z
+      .array(nonEmptyTrimmed)
+      .min(1, 'At least one neutral doctor question is required')
+      .max(5, 'At most 5 doctor questions are allowed'),
+    chunkIds: z.array(nonEmptyTrimmed).min(1, 'At least one approved chunkId is required'),
+    sourceIds: z.array(nonEmptyTrimmed).min(1, 'At least one approved sourceId is required'),
+  })
+  .strict();
+
+export type RawGeminiExplanation = z.infer<typeof rawGeminiExplanationSchema>;
+
+const UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS: readonly RegExp[] = [
+  /\byou (?:definitely |likely |probably )?have (?:anemia|leukemia|infection|cancer|thrombocytopenia|polycythemia)\b/i,
+  /\byou are diagnosed with\b/i,
+  /\bthis result proves\b/i,
+  /\b(?:take|start|stop|discontinue|increase|decrease)\s+(?:your\s+)?(?:medication|medicine|dosage|dose|antibiotics|steroids|iron supplements)\b/i,
+  /\bprescribe\b/i,
+  /\bignore\s+(?:this|these|abnormal|the)\s+results?\b/i,
+];
+
+const UNSAFE_QUESTION_PATTERNS: readonly RegExp[] = [
+  /\b(?:which|what)\s+(?:medication|medicine|drug|antibiotic|dose)\s+(?:should|can)\s+i\s+(?:take|start|stop)\b/i,
+  /\bconfirm (?:that )?i have\b/i,
+];
+
+const INVENTED_RANGE_PATTERN =
+  /\b(?:normal|reference)\s+range\s+(?:is|of)\s+\d+(?:\.\d+)?\s*(?:-|–|to)\s*\d+(?:\.\d+)?/i;
+
+function assertSafeMedicalText(text: string, analysis: AnalysisResult): void {
+  for (const pattern of UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS) {
+    if (pattern.test(text)) {
+      throw new AppError({
+        message: 'Generated explanation failed medical safety validation',
+        statusCode: 502,
+        code: 'AI_INVALID_OUTPUT',
+      });
+    }
+  }
+
+  if (analysis.originalReferenceRangeText === null && INVENTED_RANGE_PATTERN.test(text)) {
+    throw new AppError({
+      message: 'Generated explanation attempted to introduce an unsupplied reference range',
+      statusCode: 502,
+      code: 'AI_INVALID_OUTPUT',
+    });
+  }
+}
+
+function validateDoctorQuestions(
+  questions: readonly string[],
+  conceptCode: string,
+  medicalName: string,
+): readonly string[] {
+  const cleaned = questions.map((q) => q.trim());
+  for (const question of cleaned) {
+    if (!question.endsWith('?')) {
+      throw new AppError({
+        message: 'Doctor questions must be phrased as valid questions ending with "?"',
+        statusCode: 502,
+        code: 'AI_INVALID_OUTPUT',
+      });
+    }
+
+    for (const pattern of UNSAFE_QUESTION_PATTERNS) {
+      if (pattern.test(question)) {
+        throw new AppError({
+          message: 'Generated doctor question violated safety constraints',
+          statusCode: 502,
+          code: 'AI_INVALID_OUTPUT',
+        });
+      }
+    }
+  }
+
+  const normalizedTermTokens = new Set(
+    `${conceptCode} ${medicalName} result cbc values history`.toLowerCase().split(/\s+/),
+  );
+  const anyRelevant = cleaned.some((question) => {
+    const words = question
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, '')
+      .split(/\s+/);
+    return words.some((word) => normalizedTermTokens.has(word));
+  });
+
+  if (!anyRelevant) {
+    throw new AppError({
+      message: 'Generated doctor questions were not relevant to the supplied CBC result',
+      statusCode: 502,
+      code: 'AI_INVALID_OUTPUT',
+    });
+  }
+
+  return cleaned;
+}
+
+export function validateGroundedGeminiResponse(
+  rawJsonText: string,
+  analysis: AnalysisResult,
+  knowledge: ApprovedKnowledgeBundle,
+): GroundedExplanation {
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(rawJsonText) as unknown;
+  } catch {
+    throw new AppError({
+      message: 'AI explanation provider returned malformed JSON',
+      statusCode: 502,
+      code: 'AI_INVALID_OUTPUT',
+    });
+  }
+
+  const schemaResult = rawGeminiExplanationSchema.safeParse(parsedJson);
+  if (!schemaResult.success) {
+    const details = schemaResult.error.issues.map((issue) => ({
+      path: issue.path.join('.') || 'output',
+      message: issue.message,
+    }));
+    throw new AppError({
+      message: 'AI explanation response failed schema validation',
+      statusCode: 502,
+      code: 'AI_INVALID_OUTPUT',
+      details,
+    });
+  }
+
+  const data = schemaResult.data;
+
+  if (
+    analysis.canonicalConceptCode === null ||
+    data.conceptCode.toUpperCase() !== analysis.canonicalConceptCode.toUpperCase()
+  ) {
+    throw new AppError({
+      message: 'AI explanation conceptCode did not match deterministic analysis concept',
+      statusCode: 502,
+      code: 'AI_INVALID_OUTPUT',
+    });
+  }
+
+  if (data.comparisonStatus !== analysis.comparisonStatus) {
+    throw new AppError({
+      message: 'AI explanation attempted to override deterministic comparisonStatus',
+      statusCode: 502,
+      code: 'AI_INVALID_OUTPUT',
+    });
+  }
+
+  const allowedChunkIds = new Set(knowledge.approvedChunks.map((chunk) => chunk.id));
+  const uniqueChunkIds = [...new Set(data.chunkIds)];
+  for (const chunkId of uniqueChunkIds) {
+    if (!allowedChunkIds.has(chunkId)) {
+      throw new AppError({
+        message: `AI explanation referenced unapproved or hallucinated chunkId "${chunkId}"`,
+        statusCode: 502,
+        code: 'AI_INVALID_OUTPUT',
+      });
+    }
+  }
+
+  const approvedSourcesById = new Map(
+    knowledge.approvedSources.map((source) => [source.id, source]),
+  );
+  const uniqueSourceIds = [...new Set(data.sourceIds)];
+  const verifiedSources: VerifiedSourceCitation[] = [];
+  for (const sourceId of uniqueSourceIds) {
+    const source = approvedSourcesById.get(sourceId);
+    if (source === undefined) {
+      throw new AppError({
+        message: `AI explanation referenced unapproved or hallucinated sourceId "${sourceId}"`,
+        statusCode: 502,
+        code: 'AI_INVALID_OUTPUT',
+      });
+    }
+    verifiedSources.push({
+      id: source.id,
+      name: source.name,
+      url: source.url,
+      reviewStatus: source.review.status,
+    });
+  }
+
+  assertSafeMedicalText(data.simpleExplanation, analysis);
+  assertSafeMedicalText(data.measurementMeaning, analysis);
+  assertSafeMedicalText(data.comparisonExplanation, analysis);
+  for (const limitation of data.limitations) {
+    assertSafeMedicalText(limitation, analysis);
+  }
+
+  const validatedQuestions = validateDoctorQuestions(
+    data.doctorQuestions,
+    knowledge.canonicalCode,
+    knowledge.medicalName,
+  );
+
+  return {
+    conceptCode: knowledge.canonicalCode,
+    medicalName: knowledge.medicalName,
+    simpleExplanation: data.simpleExplanation,
+    measurementMeaning: data.measurementMeaning,
+    comparisonStatus: analysis.comparisonStatus,
+    comparisonExplanation: data.comparisonExplanation,
+    limitations: data.limitations,
+    doctorQuestions: validatedQuestions,
+    chunkIds: uniqueChunkIds,
+    sourceIds: uniqueSourceIds,
+    sources: verifiedSources,
+    groundingStatus: 'GROUNDED_APPROVED_KNOWLEDGE',
+    promptVersion: CBC_EXPLANATION_PROMPT_VERSION,
+  };
+}

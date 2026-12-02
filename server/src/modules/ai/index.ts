@@ -1,0 +1,19 @@
+export type {
+  GeminiClient,
+  GeminiGenerateRequest,
+  GroundedExplanation,
+  GroundingStatus,
+  VerifiedSourceCitation,
+} from './ai.types.js';
+export {
+  rawGeminiExplanationSchema,
+  validateGroundedGeminiResponse,
+  type RawGeminiExplanation,
+} from './explanation.schema.js';
+export { createExplanationService, type ExplanationService } from './explanation.service.js';
+export { createHttpGeminiClient, type HttpGeminiClientConfig } from './gemini.client.js';
+export {
+  CBC_EXPLANATION_PROMPT_VERSION,
+  CBC_EXPLANATION_SYSTEM_PROMPT,
+  buildGroundedUserPrompt,
+} from './prompts/cbc-explanation.prompt.js';

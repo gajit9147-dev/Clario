@@ -1,0 +1,317 @@
+{
+  "info": {
+    "name": "Clario API — Foundation & CBC Knowledge Engine",
+    "_postman_id": "a6d3c7b4-41d2-4d19-9a77-9460e8c2f101",
+    "description": "Postman collection covering Clario backend foundation endpoints and the CBC Medical Knowledge Engine. Uses environment variables only; contains no secrets or patient information.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns X-Request-Id header and ok status', function () {",
+                  "  pm.response.to.have.header('X-Request-Id');",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.status).to.eql('ok');",
+                  "  pm.expect(json.data.service).to.eql('clario-server');",
+                  "  pm.expect(json.meta.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Knowledge — Success",
+      "item": [
+        {
+          "name": "List CBC Concepts (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns all 9 CBC concepts marked PENDING_REVIEW', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.count).to.eql(9);",
+                  "  pm.expect(json.data.concepts).to.be.an('array').with.lengthOf(9);",
+                  "  json.data.concepts.forEach(function (c) {",
+                  "    pm.expect(c.review.status).to.eql('PENDING_REVIEW');",
+                  "    pm.expect(c.review.lastReviewedAt).to.eql(null);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/concepts",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "knowledge", "concepts"]
+            }
+          }
+        },
+        {
+          "name": "Get Concept by Canonical Code (HGB — 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns HGB canonical concept with chunks and sources', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.matchType).to.eql('CANONICAL_CODE');",
+                  "  pm.expect(json.data.concept.canonicalCode).to.eql('HGB');",
+                  "  pm.expect(json.data.chunks).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(json.data.sources).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/concepts/HGB",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "knowledge", "concepts", "HGB"]
+            }
+          }
+        },
+        {
+          "name": "Lookup Concept by Alias with Whitespace & Case Normalization (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Resolves alias Packed Cell Volume to HCT', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.matchType).to.eql('ALIAS');",
+                  "  pm.expect(json.data.concept.canonicalCode).to.eql('HCT');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/lookup?q=%20%20packed%20%20cell%20volume%20",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "knowledge", "lookup"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "  packed  cell volume "
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Knowledge — Validation & Failure Scenarios",
+      "item": [
+        {
+          "name": "Lookup Missing Query Param (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns VALIDATION_ERROR envelope', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(json.error.details).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/lookup",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "knowledge", "lookup"]
+            }
+          }
+        },
+        {
+          "name": "Lookup Blank Query Param (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns VALIDATION_ERROR for blank query', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/lookup?q=%20%20%20",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "knowledge", "lookup"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "   "
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid Concept Code Format (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns VALIDATION_ERROR for invalid code format', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/concepts/bad!code",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "knowledge", "concepts", "bad!code"]
+            }
+          }
+        },
+        {
+          "name": "Unknown Concept Lookup (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns NOT_FOUND envelope', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/knowledge/lookup?q=unknown-test",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "knowledge", "lookup"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "unknown-test"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown Route (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns NOT_FOUND for missing route', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/nonexistent-route",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefixPath}}", "nonexistent-route"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

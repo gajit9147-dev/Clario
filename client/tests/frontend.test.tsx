@@ -992,6 +992,116 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     expect(screen.getByText('Hemoglobin Corrected')).toBeTruthy();
     expect(confirmSpy).toHaveBeenCalledTimes(2);
   });
+
+  it('prevents double-click duplicate submissions, preserves manual draft after network timeout, and handles expired session during edit', async () => {
+    let resolveDeferredCreate:
+      ((val: Awaited<ReturnType<ClarioApiClient['createManualSession']>>) => void) | undefined;
+    const createManualSpy = vi
+      .fn<ClarioApiClient['createManualSession']>()
+      .mockRejectedValueOnce(
+        new ApiClientError({
+          message: 'The request timed out while waiting for the server response.',
+          statusCode: 504,
+          code: 'TIMEOUT',
+        }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveDeferredCreate = resolve;
+          }),
+      );
+
+    const client = makeMockClient({ createManualSession: createManualSpy });
+    const { unmount } = render(<App apiClient={client} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Enter Values Manually/i }));
+    fireEvent.change(screen.getByLabelText(/CBC Test Name/i), { target: { value: 'Hemoglobin' } });
+    fireEvent.change(screen.getByLabelText(/Result Value/i), { target: { value: '11.2' } });
+    fireEvent.change(screen.getByLabelText(/^Unit$/i), { target: { value: 'g/dL' } });
+    fireEvent.change(screen.getByLabelText(/Lab Reference Range/i), {
+      target: { value: '12.0 - 16.0' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Review Entries/i }));
+
+    // Network timeout during manual submission keeps confirmation screen and draft intact
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Confirm Your Manual Entries/i)).toBeTruthy();
+      expect(screen.getByText(/timed out while waiting for the server response/i)).toBeTruthy();
+    });
+    expect(screen.getByText('11.2')).toBeTruthy();
+    expect(screen.getByText('12.0 - 16.0')).toBeTruthy();
+
+    // Double-click Confirm & Submit while in-flight only invokes createManualSession once
+    const submitBtn = screen.getByRole<HTMLButtonElement>('button', { name: /Confirm & Submit/i });
+    expect(submitBtn.disabled).toBe(false);
+    fireEvent.click(submitBtn);
+    fireEvent.click(submitBtn);
+    expect(createManualSpy).toHaveBeenCalledTimes(2);
+
+    resolveDeferredCreate?.({
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      accessToken: 'tok-secret-in-memory',
+      createdAt: '2026-12-02T12:00:00.000Z',
+      updatedAt: '2026-12-02T12:00:00.000Z',
+      expiresAt: '2026-12-02T12:30:00.000Z',
+      observations: [
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          rawTestName: 'Hemoglobin',
+          rawValue: '11.2',
+          rawUnit: 'g/dL',
+          rawReferenceRange: '12.0 - 16.0',
+          verificationStatus: 'CONFIRMED',
+          confirmedAt: '2026-12-02T12:00:00.000Z',
+        },
+      ],
+      normalized: [],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/CBC Report Summary/i)).toBeTruthy();
+    });
+    unmount();
+
+    // Expired session during observation editing preserves edited values and shows clear expiration error
+    const expiredConfirmSpy = vi.fn<ClarioApiClient['confirmObservation']>().mockRejectedValue(
+      new ApiClientError({
+        message: 'Your temporary report session has expired or was already deleted.',
+        statusCode: 404,
+        code: 'NOT_FOUND',
+        isSessionExpired: true,
+      }),
+    );
+    const expiredEditClient = makeMockClient({ confirmObservation: expiredConfirmSpy });
+    render(<App apiClient={expiredEditClient} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Upload CBC PDF Report/i }));
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['%PDF-1.4\nbody'], 'ok.pdf', { type: 'application/pdf' })] },
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: /Extract CBC Values/i }).disabled,
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Extract CBC Values/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Review Extracted CBC Values/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+    fireEvent.change(screen.getByLabelText(/Edit result value/i), { target: { value: '12.9' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Correction/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/session has expired or was already deleted/i)).toBeTruthy();
+    });
+    expect(screen.getByRole('button', { name: /Save Correction/i })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/Edit result value/i).value).toBe('12.9');
+  });
 });
 
 describe('Result-Explanation Deterministic Matching', () => {

@@ -10,7 +10,7 @@ import {
 import { loadKnowledgeServiceFromDirectory } from '../../server/src/modules/knowledge/index.js';
 import { createNormalizationService } from '../../server/src/modules/normalization/index.js';
 import { BadRequestError } from '../../server/src/utils/errors.js';
-import { buildSyntheticCbcPdf } from '../fixtures/synthetic-pdf.js';
+import { buildMultiPageSyntheticPdf, buildSyntheticCbcPdf } from '../fixtures/synthetic-pdf.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const repoKnowledgeDir = path.resolve(currentDir, '..', '..', 'knowledge');
@@ -138,5 +138,35 @@ describe('STEP 1 — PDF Extraction, CBC Parsing & Normalization', () => {
     ]);
     expect(normalized[0]?.canonicalConceptCode).toBe('HGB');
     expect(normalized[0]?.normalizedUnit).toBe('g/dL');
+  });
+
+  it('rejects PDFs exceeding MAX_PDF_PAGES and parses varied layouts safely without auto-confirming', async () => {
+    const oversizedPagePdf = buildMultiPageSyntheticPdf(21, ['Hemoglobin 13.5 g/dL 12.0 - 16.0']);
+    await expect(extractTextFromPdfBuffer(oversizedPagePdf)).rejects.toThrowError(
+      /maximum allowed limit of 20 pages/i,
+    );
+
+    const parsed = parseCbcReportText(
+      [
+        'Patient Name: Alice Example',
+        'Hemoglobin (EDTA): 13.2 g/dL (12.0 - 16.0)',
+        'MCV\t92\tfL\t80 - 100',
+        'Platelets | 210 | K/uL | 150 - 450 (Verified)',
+        'Unknown Marker 99 mg/dL 50 - 100',
+      ].join('\n'),
+      normalizationService,
+    );
+
+    expect(parsed.observations).toHaveLength(3);
+    for (const obs of parsed.observations) {
+      expect(obs.verificationStatus).toBe('UNVERIFIED');
+    }
+    expect(parsed.observations[2]).toMatchObject({
+      rawTestName: 'Platelets',
+      rawValue: '210',
+      rawUnit: 'K/uL',
+      rawReferenceRange: '150 - 450',
+      verificationStatus: 'UNVERIFIED',
+    });
   });
 });

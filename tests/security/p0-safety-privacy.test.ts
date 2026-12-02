@@ -165,6 +165,17 @@ describe('P0 Medical Safety — Deterministic Comparison Explanation & Contradic
         status: 'BELOW_RANGE',
         patch: { simpleExplanation: 'Your hemoglobin is dangerously low.' },
       },
+      {
+        status: 'BELOW_RANGE',
+        patch: { simpleExplanation: 'This measurement is consistent with anemia in patients.' },
+      },
+      {
+        status: 'ABOVE_RANGE',
+        patch: {
+          simpleExplanation:
+            'There is no need to see a doctor for minor elevation above reference range.',
+        },
+      },
     ];
 
     for (const testCase of adversarialCases) {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server/src/app.js';
 import { loadEnvConfig } from '../../server/src/config/env.js';
 import type { GeminiClient } from '../../server/src/modules/ai/index.js';
+import { createProcessLocalExplanationJobCache } from '../../server/src/modules/ai/index.js';
 import { createKnowledgeServiceFromData } from '../../server/src/modules/knowledge/index.js';
 
 describe('Report Session, Confirmation, Analysis & Explanation API Integration', () => {
@@ -405,5 +406,188 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
       .set('x-session-token', createdData.accessToken);
     expect(res4.status).toBe(200);
     expect(geminiCalls).toBe(4);
+  });
+
+  it('prevents stale in-flight cache overwrite on mid-flight mutation/deletion and allows retries after failure', async () => {
+    const env = loadEnvConfig({
+      NODE_ENV: 'test',
+      AI_RATE_LIMIT_MAX: '20',
+      AI_RATE_LIMIT_WINDOW_MS: '60000',
+    });
+
+    const approvedKnowledge = createKnowledgeServiceFromData({
+      sources: [
+        {
+          id: 'src:medlineplus:cbc',
+          name: 'MedlinePlus — CBC',
+          publisher: 'MedlinePlus',
+          url: 'https://medlineplus.gov/lab-tests/complete-blood-count-cbc/',
+          relevantConcepts: ['HGB'],
+          review: {
+            status: 'APPROVED',
+            lastReviewedAt: '2026-12-01T00:00:00.000Z',
+            reviewerRole: 'Reviewer',
+            notes: null,
+          },
+        },
+      ],
+      concepts: [
+        {
+          id: 'concept:cbc:HGB',
+          canonicalCode: 'HGB',
+          fullName: 'Hemoglobin',
+          category: 'CBC',
+          patientDescription: 'Oxygen-carrying protein in red blood cells.',
+          aliases: [{ alias: 'Hemoglobin', kind: 'COMMON_NAME' }],
+          supportedUnits: ['g/dL'],
+          terminology: [{ system: 'CLINICAL_TERM', label: 'Hemoglobin' }],
+          synonyms: ['Haemoglobin'],
+          sourceIds: ['src:medlineplus:cbc'],
+          review: {
+            status: 'APPROVED',
+            lastReviewedAt: '2026-12-01T00:00:00.000Z',
+            reviewerRole: 'Reviewer',
+            notes: null,
+          },
+        },
+      ],
+      chunks: [
+        {
+          id: 'chunk:cbc:HGB:overview',
+          conceptCode: 'HGB',
+          topic: 'OVERVIEW',
+          title: 'Hemoglobin Overview',
+          content: 'Hemoglobin carries oxygen in red blood cells.',
+          sourceIds: ['src:medlineplus:cbc'],
+          review: {
+            status: 'APPROVED',
+            lastReviewedAt: '2026-12-01T00:00:00.000Z',
+            reviewerRole: 'Reviewer',
+            notes: null,
+          },
+        },
+      ],
+    });
+
+    let callNum = 0;
+    let releaseCall2: (() => void) | undefined;
+    const call2Gate = new Promise<void>((resolve) => {
+      releaseCall2 = resolve;
+    });
+
+    const mockGemini: GeminiClient = {
+      generateStructuredJson: vi.fn().mockImplementation(async () => {
+        callNum += 1;
+        if (callNum === 1) {
+          throw new Error('Transient Gemini failure');
+        }
+        if (callNum === 2) {
+          await call2Gate;
+        }
+        return JSON.stringify({
+          conceptCode: 'HGB',
+          medicalName: 'Hemoglobin',
+          simpleExplanation: 'Hemoglobin carries oxygen in red blood cells.',
+          measurementMeaning: 'Measures hemoglobin concentration in blood.',
+          comparisonStatus: 'BELOW_RANGE',
+          limitations: ['A single laboratory result cannot establish a diagnosis.'],
+          doctorQuestions: ['Does my medical history affect this Hemoglobin result?'],
+          chunkIds: ['chunk:cbc:HGB:overview'],
+          sourceIds: ['src:medlineplus:cbc'],
+        });
+      }),
+    };
+
+    const app = createApp({
+      env,
+      knowledgeService: approvedKnowledge,
+      geminiClient: mockGemini,
+    });
+
+    const created = await request(app)
+      .post('/api/v1/reports/sessions')
+      .send({
+        observations: [
+          {
+            rawTestName: 'Hemoglobin',
+            rawValue: 10.5,
+            rawUnit: 'g/dL',
+            rawReferenceRange: '12.0 - 16.0',
+            verificationStatus: 'CONFIRMED',
+          },
+        ],
+      });
+
+    const { sessionId, accessToken, observations } = (
+      created.body as {
+        data: { sessionId: string; accessToken: string; observations: Array<{ id: string }> };
+      }
+    ).data;
+    const obsId = observations[0]?.id;
+
+    // 1. Failed explanation job is NOT cached and can be retried cleanly
+    const failRes = await request(app)
+      .post(`/api/v1/reports/sessions/${sessionId}/explanations`)
+      .set('x-session-token', accessToken);
+    expect(failRes.status).toBe(500);
+
+    // 2. Retry starts in-flight call #2; mutate observation BEFORE call #2 finishes
+    const midMutationReq = request(app)
+      .post(`/api/v1/reports/sessions/${sessionId}/explanations`)
+      .set('x-session-token', accessToken);
+    await new Promise((r) => setTimeout(r, 20));
+
+    await request(app)
+      .patch(`/api/v1/reports/sessions/${sessionId}/observations/${String(obsId)}/confirm`)
+      .set('x-session-token', accessToken)
+      .send({ rawValue: 11.4, verificationStatus: 'CORRECTED' });
+
+    releaseCall2?.();
+    const resAfterMutation = await midMutationReq;
+    expect(resAfterMutation.status).toBe(200);
+    const updatedBody = (
+      resAfterMutation.body as { data: { analysisResults: Array<{ parsedNumericValue: number }> } }
+    ).data;
+    // Must reflect mutated value 11.4, NOT stale 10.5
+    expect(updatedBody.analysisResults[0]?.parsedNumericValue).toBe(11.4);
+
+    // 3. Delete session invalidates cache and subsequent access returns 404
+    const delRes = await request(app)
+      .delete(`/api/v1/reports/sessions/${sessionId}`)
+      .set('x-session-token', accessToken);
+    expect(delRes.status).toBe(200);
+
+    const afterDeleteRes = await request(app)
+      .post(`/api/v1/reports/sessions/${sessionId}/explanations`)
+      .set('x-session-token', accessToken);
+    expect(afterDeleteRes.status).toBe(404);
+  });
+
+  it('bounds ExplanationJobCache entries via FIFO eviction', async () => {
+    const cache = createProcessLocalExplanationJobCache(2);
+    const makeObs = (id: string) => [
+      {
+        id,
+        rawTestName: 'HGB',
+        rawValue: '13',
+        rawUnit: 'g/dL',
+        rawReferenceRange: '12 - 16',
+        verificationStatus: 'CONFIRMED' as const,
+        confirmedAt: null,
+      },
+    ];
+
+    await cache.runOrReuse('s1', makeObs('o1'), () =>
+      Promise.resolve({ analysisResults: [], explanations: [] }),
+    );
+    await cache.runOrReuse('s2', makeObs('o2'), () =>
+      Promise.resolve({ analysisResults: [], explanations: [] }),
+    );
+    expect(cache.size()).toBe(2);
+
+    await cache.runOrReuse('s3', makeObs('o3'), () =>
+      Promise.resolve({ analysisResults: [], explanations: [] }),
+    );
+    expect(cache.size()).toBe(2);
   });
 });

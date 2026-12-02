@@ -1,0 +1,54 @@
+[
+  {
+    "id": "src:medlineplus:lab-tests",
+    "name": "MedlinePlus — Laboratory Tests",
+    "publisher": "U.S. National Library of Medicine (MedlinePlus)",
+    "url": "https://medlineplus.gov/lab-tests/",
+    "relevantConcepts": ["HGB", "RBC", "WBC", "PLT", "HCT", "MCV", "MCH", "MCHC", "RDW"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Authoritative reference directory; concept-level medical review pending."
+    }
+  },
+  {
+    "id": "src:medlineplus:cbc",
+    "name": "MedlinePlus — Complete Blood Count (CBC)",
+    "publisher": "U.S. National Library of Medicine (MedlinePlus)",
+    "url": "https://medlineplus.gov/lab-tests/complete-blood-count-cbc/",
+    "relevantConcepts": ["HGB", "RBC", "WBC", "PLT", "HCT", "MCV", "MCH", "MCHC", "RDW"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Primary CBC patient-education reference; medical review pending."
+    }
+  },
+  {
+    "id": "src:loinc:home",
+    "name": "LOINC — Logical Observation Identifiers Names and Codes",
+    "publisher": "Regenstrief Institute (LOINC)",
+    "url": "https://loinc.org/",
+    "relevantConcepts": ["HGB", "RBC", "WBC", "PLT", "HCT", "MCV", "MCH", "MCHC", "RDW"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Terminology reference for standardized laboratory test names; medical review pending."
+    }
+  },
+  {
+    "id": "src:ucum:home",
+    "name": "UCUM — Unified Code for Units of Measure",
+    "publisher": "Regenstrief Institute (UCUM)",
+    "url": "https://ucum.org/",
+    "relevantConcepts": ["HGB", "RBC", "WBC", "PLT", "HCT", "MCV", "MCH", "MCHC", "RDW"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Unit notation reference for laboratory measurements; medical review pending."
+    }
+  }
+]

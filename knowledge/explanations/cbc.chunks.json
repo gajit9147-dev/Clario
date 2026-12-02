@@ -1,0 +1,128 @@
+[
+  {
+    "id": "chunk:cbc:HGB:overview",
+    "conceptCode": "HGB",
+    "topic": "OVERVIEW",
+    "title": "What Hemoglobin (HGB) Measures",
+    "content": "Hemoglobin is the oxygen-carrying protein inside red blood cells. A CBC reports hemoglobin concentration so clinicians can evaluate oxygen-carrying capacity alongside the laboratory's own reference range.",
+    "sourceIds": ["src:medlineplus:cbc", "src:medlineplus:lab-tests"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:RBC:overview",
+    "conceptCode": "RBC",
+    "topic": "OVERVIEW",
+    "title": "What Red Blood Cell Count (RBC) Measures",
+    "content": "The red blood cell count measures how many oxygen-carrying red blood cells are present in a sample of blood. Laboratories report this result against the reference interval printed on the patient's lab report.",
+    "sourceIds": ["src:medlineplus:cbc", "src:medlineplus:lab-tests"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:WBC:overview",
+    "conceptCode": "WBC",
+    "topic": "OVERVIEW",
+    "title": "What White Blood Cell Count (WBC) Measures",
+    "content": "The white blood cell count measures the total number of immune defense cells circulating in the blood. Results are interpreted using the reference interval provided by the testing laboratory.",
+    "sourceIds": ["src:medlineplus:cbc", "src:medlineplus:lab-tests"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:PLT:overview",
+    "conceptCode": "PLT",
+    "topic": "OVERVIEW",
+    "title": "What Platelet Count (PLT) Measures",
+    "content": "The platelet count measures the number of cell fragments in blood that assist with clotting. Interpretation depends on the laboratory's reported units and reference interval.",
+    "sourceIds": ["src:medlineplus:cbc", "src:medlineplus:lab-tests"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:HCT:overview",
+    "conceptCode": "HCT",
+    "topic": "OVERVIEW",
+    "title": "What Hematocrit (HCT) Measures",
+    "content": "Hematocrit expresses the fraction or percentage of blood volume occupied by red blood cells. Laboratories report this measurement alongside the reference interval specific to their assay.",
+    "sourceIds": ["src:medlineplus:cbc", "src:medlineplus:lab-tests"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:MCV:overview",
+    "conceptCode": "MCV",
+    "topic": "OVERVIEW",
+    "title": "What Mean Corpuscular Volume (MCV) Measures",
+    "content": "Mean corpuscular volume is a red blood cell index that describes the average size of red blood cells. It is evaluated together with other CBC indices and the laboratory's reference range.",
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:MCH:overview",
+    "conceptCode": "MCH",
+    "topic": "OVERVIEW",
+    "title": "What Mean Corpuscular Hemoglobin (MCH) Measures",
+    "content": "Mean corpuscular hemoglobin reflects the average weight of hemoglobin per red blood cell. It is one of the red blood cell indices reported on a CBC panel.",
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:MCHC:overview",
+    "conceptCode": "MCHC",
+    "topic": "OVERVIEW",
+    "title": "What Mean Corpuscular Hemoglobin Concentration (MCHC) Measures",
+    "content": "Mean corpuscular hemoglobin concentration indicates the average concentration of hemoglobin within a given volume of red blood cells, interpreted with the laboratory's reference interval.",
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  },
+  {
+    "id": "chunk:cbc:RDW:overview",
+    "conceptCode": "RDW",
+    "topic": "OVERVIEW",
+    "title": "What Red Cell Distribution Width (RDW) Measures",
+    "content": "Red cell distribution width measures how much variation exists in the size of red blood cells in a sample. Laboratories may report RDW-CV as a percentage or RDW-SD in femtoliters.",
+    "sourceIds": ["src:medlineplus:cbc", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Pending medical review."
+    }
+  }
+]

@@ -1,0 +1,238 @@
+[
+  {
+    "id": "concept:cbc:HGB",
+    "canonicalCode": "HGB",
+    "fullName": "Hemoglobin",
+    "category": "CBC",
+    "patientDescription": "Measures the amount of hemoglobin, an iron-containing protein in red blood cells that carries oxygen from the lungs to tissues throughout the body.",
+    "aliases": [
+      { "alias": "Hemoglobin", "kind": "COMMON_NAME" },
+      { "alias": "Hb", "kind": "ABBREVIATION" },
+      { "alias": "Hgb", "kind": "ABBREVIATION" },
+      { "alias": "Haemoglobin", "kind": "COMMON_NAME" }
+    ],
+    "supportedUnits": ["g/dL", "g/L"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Hemoglobin concentration in blood" },
+      { "system": "CLINICAL_TERM", "label": "HGB" }
+    ],
+    "synonyms": ["Haemoglobin", "Blood hemoglobin"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:RBC",
+    "canonicalCode": "RBC",
+    "fullName": "Red Blood Cell Count",
+    "category": "CBC",
+    "patientDescription": "Counts the number of red blood cells (erythrocytes) in a measured volume of blood. Red blood cells carry oxygen from the lungs to the rest of the body.",
+    "aliases": [
+      { "alias": "Red Blood Cell Count", "kind": "COMMON_NAME" },
+      { "alias": "Red Blood Cells", "kind": "COMMON_NAME" },
+      { "alias": "RBC Count", "kind": "LAB_LABEL" },
+      { "alias": "Erythrocyte Count", "kind": "COMMON_NAME" }
+    ],
+    "supportedUnits": ["10^12/L", "10^6/uL", "M/uL"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Erythrocytes in blood" },
+      { "system": "CLINICAL_TERM", "label": "Red blood cell count" }
+    ],
+    "synonyms": ["Erythrocytes", "Red corpuscle count"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:WBC",
+    "canonicalCode": "WBC",
+    "fullName": "White Blood Cell Count",
+    "category": "CBC",
+    "patientDescription": "Counts the total number of white blood cells (leukocytes) in a measured volume of blood. White blood cells are part of the immune system and help defend the body against infection.",
+    "aliases": [
+      { "alias": "White Blood Cell Count", "kind": "COMMON_NAME" },
+      { "alias": "White Blood Cells", "kind": "COMMON_NAME" },
+      { "alias": "WBC Count", "kind": "LAB_LABEL" },
+      { "alias": "Leukocyte Count", "kind": "COMMON_NAME" },
+      { "alias": "Total Leukocyte Count", "kind": "LAB_LABEL" },
+      { "alias": "TLC", "kind": "ABBREVIATION" }
+    ],
+    "supportedUnits": ["10^9/L", "10^3/uL", "K/uL"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Leukocytes in blood" },
+      { "system": "CLINICAL_TERM", "label": "White blood cell count" }
+    ],
+    "synonyms": ["Leukocytes", "Total WBC"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:PLT",
+    "canonicalCode": "PLT",
+    "fullName": "Platelet Count",
+    "category": "CBC",
+    "patientDescription": "Counts the number of platelets (thrombocytes) in a measured volume of blood. Platelets are cell fragments that help blood clot and slow or stop bleeding.",
+    "aliases": [
+      { "alias": "Platelet Count", "kind": "COMMON_NAME" },
+      { "alias": "Platelets", "kind": "COMMON_NAME" },
+      { "alias": "PLT Count", "kind": "LAB_LABEL" },
+      { "alias": "Thrombocyte Count", "kind": "COMMON_NAME" }
+    ],
+    "supportedUnits": ["10^9/L", "10^3/uL", "K/uL"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Platelets in blood" },
+      { "system": "CLINICAL_TERM", "label": "Thrombocyte count" }
+    ],
+    "synonyms": ["Thrombocytes", "Platelet concentration"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:HCT",
+    "canonicalCode": "HCT",
+    "fullName": "Hematocrit",
+    "category": "CBC",
+    "patientDescription": "Measures the proportion of total blood volume that is made up of red blood cells, typically expressed as a percentage or decimal fraction.",
+    "aliases": [
+      { "alias": "Hematocrit", "kind": "COMMON_NAME" },
+      { "alias": "Haematocrit", "kind": "COMMON_NAME" },
+      { "alias": "Packed Cell Volume", "kind": "COMMON_NAME" },
+      { "alias": "PCV", "kind": "ABBREVIATION" }
+    ],
+    "supportedUnits": ["%", "L/L"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Hematocrit volume fraction of blood" },
+      { "system": "CLINICAL_TERM", "label": "Packed cell volume" }
+    ],
+    "synonyms": ["Packed cell volume", "Erythrocyte volume fraction"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:MCV",
+    "canonicalCode": "MCV",
+    "fullName": "Mean Corpuscular Volume",
+    "category": "CBC",
+    "patientDescription": "Measures the average size (volume) of individual red blood cells in a blood sample.",
+    "aliases": [
+      { "alias": "Mean Corpuscular Volume", "kind": "COMMON_NAME" },
+      { "alias": "Mean Cell Volume", "kind": "COMMON_NAME" },
+      { "alias": "MCV Index", "kind": "LAB_LABEL" }
+    ],
+    "supportedUnits": ["fL"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Erythrocyte mean corpuscular volume" },
+      { "system": "CLINICAL_TERM", "label": "Red blood cell index" }
+    ],
+    "synonyms": ["Mean cell volume", "Average red blood cell size"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:MCH",
+    "canonicalCode": "MCH",
+    "fullName": "Mean Corpuscular Hemoglobin",
+    "category": "CBC",
+    "patientDescription": "Measures the average amount (mass) of hemoglobin contained inside a single red blood cell.",
+    "aliases": [
+      { "alias": "Mean Corpuscular Hemoglobin", "kind": "COMMON_NAME" },
+      { "alias": "Mean Cell Hemoglobin", "kind": "COMMON_NAME" },
+      { "alias": "Mean Corpuscular Haemoglobin", "kind": "COMMON_NAME" }
+    ],
+    "supportedUnits": ["pg"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Erythrocyte mean corpuscular hemoglobin" },
+      { "system": "CLINICAL_TERM", "label": "Red blood cell index" }
+    ],
+    "synonyms": ["Mean cell hemoglobin", "Average hemoglobin per red blood cell"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:MCHC",
+    "canonicalCode": "MCHC",
+    "fullName": "Mean Corpuscular Hemoglobin Concentration",
+    "category": "CBC",
+    "patientDescription": "Measures the average concentration of hemoglobin inside a given volume of red blood cells.",
+    "aliases": [
+      { "alias": "Mean Corpuscular Hemoglobin Concentration", "kind": "COMMON_NAME" },
+      { "alias": "Mean Cell Hemoglobin Concentration", "kind": "COMMON_NAME" },
+      { "alias": "Mean Corpuscular Haemoglobin Concentration", "kind": "COMMON_NAME" }
+    ],
+    "supportedUnits": ["g/dL", "g/L", "%"],
+    "terminology": [
+      {
+        "system": "CLINICAL_TERM",
+        "label": "Erythrocyte mean corpuscular hemoglobin concentration"
+      },
+      { "system": "CLINICAL_TERM", "label": "Red blood cell index" }
+    ],
+    "synonyms": ["Mean cell hemoglobin concentration"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  },
+  {
+    "id": "concept:cbc:RDW",
+    "canonicalCode": "RDW",
+    "fullName": "Red Cell Distribution Width",
+    "category": "CBC",
+    "patientDescription": "Measures the degree of variation in size (volume) among red blood cells in a sample.",
+    "aliases": [
+      { "alias": "Red Cell Distribution Width", "kind": "COMMON_NAME" },
+      { "alias": "Red Blood Cell Distribution Width", "kind": "COMMON_NAME" },
+      { "alias": "RDW-CV", "kind": "LAB_LABEL" },
+      { "alias": "RDW-SD", "kind": "LAB_LABEL" }
+    ],
+    "supportedUnits": ["%", "fL"],
+    "terminology": [
+      { "system": "CLINICAL_TERM", "label": "Erythrocyte distribution width" },
+      { "system": "CLINICAL_TERM", "label": "Red blood cell index" }
+    ],
+    "synonyms": ["Red blood cell size variation", "RDW coefficient of variation"],
+    "sourceIds": ["src:medlineplus:cbc", "src:loinc:home", "src:ucum:home"],
+    "review": {
+      "status": "PENDING_REVIEW",
+      "lastReviewedAt": null,
+      "reviewerRole": null,
+      "notes": "Initial seed record awaiting clinical review."
+    }
+  }
+]

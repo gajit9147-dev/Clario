@@ -78,12 +78,12 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
     config.longOperationTimeoutMs ?? config.timeoutMs ?? DEFAULT_LONG_OPERATION_TIMEOUT_MS;
   const fetchImpl = config.fetchFn ?? fetch;
 
-  async function requestValidated<T extends z.ZodTypeAny>(
+  async function requestValidated<TOutput>(
     path: string,
     init: RequestInit,
-    dataSchema: T,
+    dataSchema: z.ZodType<TOutput>,
     requestTimeoutMs: number = defaultTimeoutMs,
-  ): Promise<z.infer<T>> {
+  ): Promise<TOutput> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       controller.abort();

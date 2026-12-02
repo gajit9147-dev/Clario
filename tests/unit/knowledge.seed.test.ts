@@ -126,8 +126,8 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
       canonicalCode: 'HGB',
     };
 
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(KnowledgeValidationError);
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(/Duplicate canonical code/);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(KnowledgeValidationError);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(/Duplicate canonical code/);
   });
 
   it('rejects duplicate aliases within the same concept', () => {
@@ -138,8 +138,8 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
     }
     firstConcept.aliases.push({ alias: '  hb ', kind: 'ABBREVIATION' });
 
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(KnowledgeValidationError);
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(/Duplicate alias/);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(KnowledgeValidationError);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(/Duplicate alias/);
   });
 
   it('rejects duplicate aliases colliding across different concepts', () => {
@@ -150,8 +150,8 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
     }
     secondConcept.aliases.push({ alias: 'HEMOGLOBIN', kind: 'COMMON_NAME' });
 
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(KnowledgeValidationError);
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(/collides across concepts/);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(KnowledgeValidationError);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(/collides across concepts/);
   });
 
   it('rejects invalid source URL metadata', () => {
@@ -162,8 +162,8 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
     }
     firstSource.url = 'ftp://medlineplus.gov/lab-tests/';
 
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(KnowledgeValidationError);
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(/http or https/);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(KnowledgeValidationError);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(/http or https/);
   });
 
   it('rejects invalid review statuses', () => {
@@ -174,7 +174,7 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
     }
     (firstConcept.review as { status: string }).status = 'VERIFIED_BY_AI';
 
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(KnowledgeValidationError);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(KnowledgeValidationError);
   });
 
   it('rejects chunks referencing an unknown conceptCode or unknown sourceId', () => {
@@ -184,7 +184,7 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
       throw new Error('Test fixture must contain first chunk');
     }
     badConceptChunk.conceptCode = 'UNKNOWN_CODE';
-    expect(() => createKnowledgeServiceFromData(badConceptRef)).toThrowError(/unknown conceptCode/);
+    expect(() => createKnowledgeServiceFromData(badConceptRef)).toThrow(/unknown conceptCode/);
 
     const badSourceRef = buildValidDataset();
     const badSourceChunk = badSourceRef.chunks[0];
@@ -192,7 +192,7 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
       throw new Error('Test fixture must contain first chunk');
     }
     badSourceChunk.sourceIds = ['src:nonexistent'];
-    expect(() => createKnowledgeServiceFromData(badSourceRef)).toThrowError(/unknown sourceId/);
+    expect(() => createKnowledgeServiceFromData(badSourceRef)).toThrow(/unknown sourceId/);
   });
 
   it('rejects invalid seed records missing required fields', () => {
@@ -203,13 +203,13 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
     }
     (firstConcept as { fullName: string }).fullName = '   ';
 
-    expect(() => createKnowledgeServiceFromData(data)).toThrowError(KnowledgeValidationError);
+    expect(() => createKnowledgeServiceFromData(data)).toThrow(KnowledgeValidationError);
   });
 
   it('rejects empty or malformed knowledge datasets and directories', () => {
-    expect(() =>
-      createKnowledgeServiceFromData({ concepts: [], chunks: [], sources: [] }),
-    ).toThrowError(KnowledgeValidationError);
+    expect(() => createKnowledgeServiceFromData({ concepts: [], chunks: [], sources: [] })).toThrow(
+      KnowledgeValidationError,
+    );
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clario-knowledge-test-'));
     try {
@@ -218,14 +218,10 @@ describe('CBC Medical Knowledge Seed & Validation', () => {
       fs.mkdirSync(path.join(tmpDir, 'sources'));
       fs.writeFileSync(path.join(tmpDir, 'concepts', 'bad.json'), '{not valid json');
 
-      expect(() => loadKnowledgeServiceFromDirectory(tmpDir)).toThrowError(
-        KnowledgeValidationError,
-      );
+      expect(() => loadKnowledgeServiceFromDirectory(tmpDir)).toThrow(KnowledgeValidationError);
 
       fs.writeFileSync(path.join(tmpDir, 'concepts', 'bad.json'), '   ');
-      expect(() => loadKnowledgeServiceFromDirectory(tmpDir)).toThrowError(
-        KnowledgeValidationError,
-      );
+      expect(() => loadKnowledgeServiceFromDirectory(tmpDir)).toThrow(KnowledgeValidationError);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

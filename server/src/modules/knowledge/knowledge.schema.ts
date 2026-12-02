@@ -23,7 +23,7 @@ const nonEmptyTrimmedString = z.string().trim().min(1, 'Must be a non-empty stri
 const httpUrlSchema = z
   .string()
   .trim()
-  .url('Must be a valid URL')
+  .pipe(z.url('Must be a valid URL'))
   .refine(
     (url) => {
       try {
@@ -33,7 +33,7 @@ const httpUrlSchema = z
         return false;
       }
     },
-    { message: 'URL must use http or https protocol' },
+    { error: 'URL must use http or https protocol' },
   );
 
 export const reviewStatusSchema = z.enum([
@@ -50,7 +50,7 @@ export const knowledgeReviewSchema = z.object({
     .string()
     .trim()
     .refine((val) => !Number.isNaN(Date.parse(val)), {
-      message: 'lastReviewedAt must be a valid ISO date string when provided',
+      error: 'lastReviewedAt must be a valid ISO date string when provided',
     })
     .nullable(),
   reviewerRole: nonEmptyTrimmedString.nullable(),

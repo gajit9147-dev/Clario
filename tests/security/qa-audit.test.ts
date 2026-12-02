@@ -52,9 +52,7 @@ describe('QA Audit — Session Expiry, Cleanup, Token Isolation & Concurrency', 
       setTimeout(resolve, 65);
     });
 
-    expect(() => store.getSession(created.sessionId, created.accessToken)).toThrowError(
-      /not found/,
-    );
+    expect(() => store.getSession(created.sessionId, created.accessToken)).toThrow(/not found/);
     store.dispose();
   });
 
@@ -217,7 +215,7 @@ describe('QA Audit — PDF Edge Cases & CBC Parser Hardening', () => {
       '%PDF-1.4\n1 0 obj << /Encrypt 2 0 R >> endobj\n%%EOF',
       'utf8',
     );
-    await expect(extractTextFromPdfBuffer(encryptedLike)).rejects.toThrowError(AppError);
+    await expect(extractTextFromPdfBuffer(encryptedLike)).rejects.toThrow(AppError);
 
     const env = loadEnvConfig({ NODE_ENV: 'test', PORT: '4000' });
     const app = createApp({ env });
@@ -354,7 +352,7 @@ describe('QA Audit — Contradictory AI Phrases & Production Error Log Redaction
         ),
       };
       const service = createExplanationService({ ragService, geminiClient: mockClient });
-      await expect(service.explainAnalysisResult(analysis)).rejects.toThrowError(AppError);
+      await expect(service.explainAnalysisResult(analysis)).rejects.toThrow(AppError);
     }
   });
 

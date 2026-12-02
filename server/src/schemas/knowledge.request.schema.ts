@@ -9,7 +9,7 @@ export const conceptCodeParamsSchema = z.object({
 
 export const conceptLookupQuerySchema = z.object({
   q: z
-    .string({ required_error: "Query parameter 'q' is required" })
+    .string({ error: "Query parameter 'q' is required" })
     .trim()
     .min(1, "Query parameter 'q' cannot be blank")
     .max(100, "Query parameter 'q' must be at most 100 characters"),

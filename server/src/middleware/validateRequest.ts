@@ -1,11 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { ZodTypeAny } from 'zod';
+import type { ZodType } from 'zod';
 import { ValidationError, type ErrorDetail } from '../utils/errors.js';
 
 export interface RequestValidationSchemas {
-  params?: ZodTypeAny;
-  query?: ZodTypeAny;
-  body?: ZodTypeAny;
+  params?: ZodType;
+  query?: ZodType;
+  body?: ZodType;
 }
 
 export function validateRequest(schemas: RequestValidationSchemas) {

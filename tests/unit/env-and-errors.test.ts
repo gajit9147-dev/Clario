@@ -16,13 +16,11 @@ describe('Environment Validation & Error Hierarchy', () => {
   });
 
   it('throws on invalid environment values', () => {
-    expect(() => loadEnvConfig({ PORT: '99999' })).toThrowError(
+    expect(() => loadEnvConfig({ PORT: '99999' })).toThrow(/Invalid environment configuration/);
+    expect(() => loadEnvConfig({ NODE_ENV: 'staging' })).toThrow(
       /Invalid environment configuration/,
     );
-    expect(() => loadEnvConfig({ NODE_ENV: 'staging' })).toThrowError(
-      /Invalid environment configuration/,
-    );
-    expect(() => loadEnvConfig({ CORS_ORIGIN: '   ' })).toThrowError(
+    expect(() => loadEnvConfig({ CORS_ORIGIN: '   ' })).toThrow(
       /Invalid environment configuration/,
     );
   });

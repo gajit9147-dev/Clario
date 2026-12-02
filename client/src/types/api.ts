@@ -166,7 +166,7 @@ export const apiErrorEnvelopeSchema = z.object({
   }),
 });
 
-export function createSuccessEnvelopeSchema<T extends z.ZodTypeAny>(dataSchema: T) {
+export function createSuccessEnvelopeSchema<TOutput>(dataSchema: z.ZodType<TOutput>) {
   return z.object({
     data: dataSchema,
     meta: z.object({

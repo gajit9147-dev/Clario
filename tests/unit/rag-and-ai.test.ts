@@ -326,9 +326,7 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
         ragService: approvedRag,
         geminiClient: mockClient,
       });
-      await expect(service.explainAnalysisResult(sampleHgbBelowAnalysis)).rejects.toThrowError(
-        AppError,
-      );
+      await expect(service.explainAnalysisResult(sampleHgbBelowAnalysis)).rejects.toThrow(AppError);
     }
 
     // Invented reference range when report had no range
@@ -352,7 +350,7 @@ describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', (
       ragService: approvedRag,
       geminiClient: inventedRangeClient,
     });
-    await expect(service.explainAnalysisResult(noRangeAnalysis)).rejects.toThrowError(
+    await expect(service.explainAnalysisResult(noRangeAnalysis)).rejects.toThrow(
       /unsupplied reference range/,
     );
   });

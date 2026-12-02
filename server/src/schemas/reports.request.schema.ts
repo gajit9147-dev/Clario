@@ -26,12 +26,12 @@ export const createReportSessionBodySchema = z
   .strict();
 
 export const sessionParamsSchema = z.object({
-  sessionId: z.string().uuid('sessionId must be a valid UUID'),
+  sessionId: z.uuid('sessionId must be a valid UUID'),
 });
 
 export const observationParamsSchema = z.object({
-  sessionId: z.string().uuid('sessionId must be a valid UUID'),
-  observationId: z.string().uuid('observationId must be a valid UUID'),
+  sessionId: z.uuid('sessionId must be a valid UUID'),
+  observationId: z.uuid('observationId must be a valid UUID'),
 });
 
 export const confirmObservationBodySchema = z
@@ -49,7 +49,7 @@ export const addManualObservationBodySchema = extractedObservationInputSchema;
 export const parseTextReportBodySchema = z
   .object({
     reportText: z
-      .string({ required_error: 'reportText is required' })
+      .string({ error: 'reportText is required' })
       .trim()
       .min(1, 'reportText cannot be blank')
       .max(50000, 'reportText exceeds maximum allowed length of 50000 characters'),

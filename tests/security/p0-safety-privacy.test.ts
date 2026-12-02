@@ -201,7 +201,7 @@ describe('P0 Medical Safety — Deterministic Comparison Explanation & Contradic
         ),
       };
       const service = createExplanationService({ ragService, geminiClient: mockClient });
-      await expect(service.explainAnalysisResult(analysis)).rejects.toThrowError(AppError);
+      await expect(service.explainAnalysisResult(analysis)).rejects.toThrow(AppError);
     }
   });
 
@@ -257,7 +257,7 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
 
     // Advance clock past TTL
     currentNow += 5001;
-    expect(() => store.getSession(created.sessionId, created.accessToken)).toThrowError(/expired/);
+    expect(() => store.getSession(created.sessionId, created.accessToken)).toThrow(/expired/);
 
     // Recreate and verify explicit purgeExpiredSessions removes expired entries
     const second = store.createSession([
@@ -270,7 +270,7 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
     ]);
     currentNow += 6000;
     expect(store.purgeExpiredSessions()).toBe(1);
-    expect(() => store.getSession(second.sessionId, second.accessToken)).toThrowError(/not found/);
+    expect(() => store.getSession(second.sessionId, second.accessToken)).toThrow(/not found/);
     store.dispose();
   });
 
@@ -426,7 +426,7 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
         normalizedUnit: 'g/dL',
         parsedRangeBounds: null,
       }),
-    ).toThrowError(/Invalid canonical conceptCode/);
+    ).toThrow(/Invalid canonical conceptCode/);
 
     // Nested metadata cannot leak PII, access tokens, or raw report contents into logs
     const sanitized = sanitizeForSafeLogging({

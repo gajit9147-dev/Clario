@@ -63,6 +63,7 @@ export function ReportUploadScreen({
 
       <PdfDropzone
         selectedFileName={selectedFile?.name ?? null}
+        selectedFileSizeBytes={selectedFile?.size ?? null}
         isUploading={isUploading || isValidating}
         onFileSelected={(file) => {
           void handleFileSelection(file);

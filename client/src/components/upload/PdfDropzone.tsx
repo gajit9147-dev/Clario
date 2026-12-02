@@ -3,12 +3,24 @@ import { FileUp } from 'lucide-react';
 
 export interface PdfDropzoneProps {
   readonly selectedFileName: string | null;
+  readonly selectedFileSizeBytes?: number | null;
   readonly isUploading: boolean;
   readonly onFileSelected: (file: File | null) => void;
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${String(bytes)} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function PdfDropzone({
   selectedFileName,
+  selectedFileSizeBytes = null,
   isUploading,
   onFileSelected,
 }: PdfDropzoneProps): ReactElement {
@@ -55,7 +67,9 @@ export function PdfDropzone({
         </div>
         <span className="font-[var(--font-heading)] text-base font-semibold text-[#17251F]">
           {selectedFileName !== null
-            ? `Selected: ${selectedFileName}`
+            ? selectedFileSizeBytes !== null
+              ? `Selected: ${selectedFileName} (${formatFileSize(selectedFileSizeBytes)})`
+              : `Selected: ${selectedFileName}`
             : 'Drag and drop your CBC PDF here, or click to browse'}
         </span>
         <span className="mt-1.5 text-xs text-[#3C5247]">

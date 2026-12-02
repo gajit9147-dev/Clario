@@ -424,6 +424,8 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     expect(screen.getAllByText('Not Assessed').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/What could influence this Hemoglobin result\?/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /MedlinePlus — CBC/i })).toBeTruthy();
+    expect(screen.getByText('Verified Approved Knowledge')).toBeTruthy();
+    expect(screen.getByText('Pending Review (Safe Fallback)')).toBeTruthy();
 
     // Delete session calls backend and shows confirmation only after backend returns deleted: true
     fireEvent.click(screen.getByRole('button', { name: /Delete Report Session/i }));
@@ -458,6 +460,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
         screen.getByRole<HTMLButtonElement>('button', { name: /Extract CBC Values/i }).disabled,
       ).toBe(false);
     });
+    expect(screen.getByText('Selected: scan.pdf (16 B)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Extract CBC Values/i }));
 
     await waitFor(() => {

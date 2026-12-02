@@ -1,6 +1,8 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { createAnalysisService } from '../../server/src/modules/analysis/index.js';
 import {
   buildExtractedObservation,
   extractTextFromPdfBuffer,
@@ -48,16 +50,16 @@ describe('STEP 1 — PDF Extraction, CBC Parsing & Normalization', () => {
   });
 
   it('rejects empty buffers, non-PDF files, corrupted PDFs, and empty-text PDFs', async () => {
-    await expect(extractTextFromPdfBuffer(Buffer.alloc(0))).rejects.toThrowError(BadRequestError);
-    await expect(extractTextFromPdfBuffer(Buffer.from('not a pdf', 'utf8'))).rejects.toThrowError(
+    await expect(extractTextFromPdfBuffer(Buffer.alloc(0))).rejects.toThrow(BadRequestError);
+    await expect(extractTextFromPdfBuffer(Buffer.from('not a pdf', 'utf8'))).rejects.toThrow(
       /not a valid PDF/,
     );
     await expect(
       extractTextFromPdfBuffer(Buffer.from('%PDF-1.4\ncorrupted-bytes', 'utf8')),
-    ).rejects.toThrowError(BadRequestError);
+    ).rejects.toThrow(BadRequestError);
 
     const blankPdf = buildSyntheticCbcPdf([]);
-    await expect(extractTextFromPdfBuffer(blankPdf)).rejects.toThrowError(/no extractable text/);
+    await expect(extractTextFromPdfBuffer(blankPdf)).rejects.toThrow(/no extractable text/);
   });
 
   it('parses pipe-delimited, colon-delimited, qualitative, and unitless CBC lines accurately', () => {
@@ -142,7 +144,7 @@ describe('STEP 1 — PDF Extraction, CBC Parsing & Normalization', () => {
 
   it('rejects PDFs exceeding MAX_PDF_PAGES and parses varied layouts safely without auto-confirming', async () => {
     const oversizedPagePdf = buildMultiPageSyntheticPdf(21, ['Hemoglobin 13.5 g/dL 12.0 - 16.0']);
-    await expect(extractTextFromPdfBuffer(oversizedPagePdf)).rejects.toThrowError(
+    await expect(extractTextFromPdfBuffer(oversizedPagePdf)).rejects.toThrow(
       /maximum allowed limit of 20 pages/i,
     );
 
@@ -168,5 +170,39 @@ describe('STEP 1 — PDF Extraction, CBC Parsing & Normalization', () => {
       rawReferenceRange: '150 - 450',
       verificationStatus: 'UNVERIFIED',
     });
+  });
+
+  it('extracts the fictional synthetic hackathon demo PDF and produces BELOW, WITHIN, ABOVE, and NOT_ASSESSED statuses', async () => {
+    const demoPdfPath = path.resolve(
+      currentDir,
+      '..',
+      '..',
+      'docs',
+      'demo',
+      'synthetic-cbc-demo-report.pdf',
+    );
+    const pdfBuffer = fs.readFileSync(demoPdfPath);
+    const extracted = await extractTextFromPdfBuffer(pdfBuffer);
+    const parsed = parseCbcReportLines(extracted.lines, normalizationService);
+
+    expect(parsed.observations).toHaveLength(5);
+    const analysisService = createAnalysisService(normalizationService);
+
+    // Simulate presenter confirming HGB, WBC, PLT, MCV while leaving RDW UNVERIFIED
+    const reviewedObservations = parsed.observations.map((obs, index) =>
+      buildExtractedObservation({
+        ...obs,
+        verificationStatus: index < 4 ? 'CONFIRMED' : 'UNVERIFIED',
+      }),
+    );
+    const analyzed = analysisService.analyzeObservations(reviewedObservations);
+
+    expect(analyzed.map((item) => [item.canonicalConceptCode, item.comparisonStatus])).toEqual([
+      ['HGB', 'BELOW_RANGE'],
+      ['WBC', 'WITHIN_RANGE'],
+      ['PLT', 'ABOVE_RANGE'],
+      ['MCV', 'NOT_ASSESSED'],
+      ['RDW', 'NOT_ASSESSED'],
+    ]);
   });
 });

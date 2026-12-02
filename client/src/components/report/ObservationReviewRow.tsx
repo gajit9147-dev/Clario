@@ -139,44 +139,56 @@ export function ObservationReviewRow({
             });
           }}
         >
-          <input
-            type="text"
-            aria-label="Edit test name"
-            value={testName}
-            onChange={(e) => {
-              setTestName(e.target.value);
-            }}
-            className="rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
-          />
-          <input
-            type="text"
-            aria-label="Edit result value"
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-            }}
-            className="rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
-          />
-          <input
-            type="text"
-            aria-label="Edit unit"
-            value={unit}
-            onChange={(e) => {
-              setUnit(e.target.value);
-            }}
-            placeholder="Unit"
-            className="rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
-          />
-          <input
-            type="text"
-            aria-label="Edit reference range"
-            value={range}
-            onChange={(e) => {
-              setRange(e.target.value);
-            }}
-            placeholder="Reference range"
-            className="rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
-          />
+          <div>
+            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Test Name</span>
+            <input
+              type="text"
+              aria-label="Edit test name"
+              value={testName}
+              onChange={(e) => {
+                setTestName(e.target.value);
+              }}
+              className="w-full rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Value</span>
+            <input
+              type="text"
+              aria-label="Edit result value"
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+              }}
+              className="w-full rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Unit</span>
+            <input
+              type="text"
+              aria-label="Edit unit"
+              value={unit}
+              onChange={(e) => {
+                setUnit(e.target.value);
+              }}
+              placeholder="Unit"
+              className="w-full rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Reference Range</span>
+            <input
+              type="text"
+              aria-label="Edit reference range"
+              value={range}
+              onChange={(e) => {
+                setRange(e.target.value);
+              }}
+              placeholder="Reference range"
+              className="w-full rounded-lg border border-[#CBD8D1] px-3 py-1.5 text-sm"
+            />
+          </div>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
             <button
               type="submit"

@@ -140,46 +140,58 @@ export function ExtractionReviewScreen({
             </p>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <input
-              type="text"
-              aria-label="New test name"
-              placeholder="Test name (e.g., MCV)"
-              value={draft.rawTestName}
-              onChange={(e) => {
-                setDraft({ ...draft, rawTestName: e.target.value });
-              }}
-              className="rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              aria-label="New value"
-              placeholder="Value (e.g., 90)"
-              value={draft.rawValue}
-              onChange={(e) => {
-                setDraft({ ...draft, rawValue: e.target.value });
-              }}
-              className="rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              aria-label="New unit"
-              placeholder="Unit (e.g., fL)"
-              value={draft.rawUnit}
-              onChange={(e) => {
-                setDraft({ ...draft, rawUnit: e.target.value });
-              }}
-              className="rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              aria-label="New reference range"
-              placeholder="Range (e.g., 80 - 100)"
-              value={draft.rawReferenceRange}
-              onChange={(e) => {
-                setDraft({ ...draft, rawReferenceRange: e.target.value });
-              }}
-              className="rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
-            />
+            <div>
+              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Test Name *</span>
+              <input
+                type="text"
+                aria-label="New test name"
+                placeholder="Test name (e.g., MCV)"
+                value={draft.rawTestName}
+                onChange={(e) => {
+                  setDraft({ ...draft, rawTestName: e.target.value });
+                }}
+                className="w-full rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Value *</span>
+              <input
+                type="text"
+                aria-label="New value"
+                placeholder="Value (e.g., 90)"
+                value={draft.rawValue}
+                onChange={(e) => {
+                  setDraft({ ...draft, rawValue: e.target.value });
+                }}
+                className="w-full rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Unit</span>
+              <input
+                type="text"
+                aria-label="New unit"
+                placeholder="Unit (e.g., fL)"
+                value={draft.rawUnit}
+                onChange={(e) => {
+                  setDraft({ ...draft, rawUnit: e.target.value });
+                }}
+                className="w-full rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Reference Range</span>
+              <input
+                type="text"
+                aria-label="New reference range"
+                placeholder="Range (e.g., 80 - 100)"
+                value={draft.rawReferenceRange}
+                onChange={(e) => {
+                  setDraft({ ...draft, rawReferenceRange: e.target.value });
+                }}
+                className="w-full rounded-lg border border-[#CBD8D1] bg-white px-3 py-2 text-sm"
+              />
+            </div>
           </div>
           <div className="flex gap-2">
             <button

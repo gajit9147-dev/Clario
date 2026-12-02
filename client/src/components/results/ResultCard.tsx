@@ -108,10 +108,23 @@ export function ResultCard({
             )}
 
             <div>
-              <h4 className="flex items-center gap-1.5 font-[var(--font-heading)] text-xs font-bold tracking-wide text-[#236B4D] uppercase">
-                <BookOpen className="h-4 w-4" aria-hidden="true" />
-                <span>Medical Knowledge Sources</span>
-              </h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="flex items-center gap-1.5 font-[var(--font-heading)] text-xs font-bold tracking-wide text-[#236B4D] uppercase">
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                  <span>Medical Knowledge Sources</span>
+                </h4>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    explanation.groundingStatus === 'GROUNDED_APPROVED_KNOWLEDGE'
+                      ? 'bg-[#D7F0E2] text-[#236B4D]'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {explanation.groundingStatus === 'GROUNDED_APPROVED_KNOWLEDGE'
+                    ? 'Verified Approved Knowledge'
+                    : 'Pending Review (Safe Fallback)'}
+                </span>
+              </div>
               {explanation.sources.length > 0 ? (
                 <ul className="mt-1.5 space-y-1">
                   {explanation.sources.map((src) => (

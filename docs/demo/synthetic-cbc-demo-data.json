@@ -1,0 +1,47 @@
+{
+  "fictionalDemoData": true,
+  "disclaimer": "SYNTHETIC DEMO DATA ONLY — Fictional laboratory values created for hackathon demonstration. Not real patient information.",
+  "reportTitle": "Clario Synthetic CBC Demo Report (Fictional Sample)",
+  "observations": [
+    {
+      "rawTestName": "Hemoglobin",
+      "rawValue": "10.6",
+      "rawUnit": "g/dL",
+      "rawReferenceRange": "12.0 - 16.0",
+      "demoAction": "Confirm during extraction review",
+      "expectedOutcome": "BELOW_RANGE"
+    },
+    {
+      "rawTestName": "WBC",
+      "rawValue": "7.2",
+      "rawUnit": "10^9/L",
+      "rawReferenceRange": "4.0 - 11.0",
+      "demoAction": "Confirm during extraction review",
+      "expectedOutcome": "WITHIN_RANGE"
+    },
+    {
+      "rawTestName": "Platelets",
+      "rawValue": "485",
+      "rawUnit": "K/uL",
+      "rawReferenceRange": "150 - 450",
+      "demoAction": "Confirm during extraction review",
+      "expectedOutcome": "ABOVE_RANGE"
+    },
+    {
+      "rawTestName": "MCV",
+      "rawValue": "91",
+      "rawUnit": "fL",
+      "rawReferenceRange": null,
+      "demoAction": "Confirm during extraction review (no range printed on report — Clario never invents universal norms)",
+      "expectedOutcome": "NOT_ASSESSED"
+    },
+    {
+      "rawTestName": "RDW",
+      "rawValue": "13.8",
+      "rawUnit": "%",
+      "rawReferenceRange": "11.5 - 14.5",
+      "demoAction": "Leave UNVERIFIED (or confirm/edit live during demo)",
+      "expectedOutcome": "NOT_ASSESSED if left UNVERIFIED; WITHIN_RANGE if confirmed"
+    }
+  ]
+}

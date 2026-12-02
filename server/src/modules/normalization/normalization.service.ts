@@ -90,7 +90,7 @@ export function createNormalizationService(
       .filter((unit): unit is VerifiedUnitDefinition => unit !== null);
 
     const isSupportedForConcept = supportedResolved.some(
-      (supported) => supported.dimension === resolved.dimension,
+      (supported) => supported.canonicalUnit === resolved.canonicalUnit,
     );
 
     return {

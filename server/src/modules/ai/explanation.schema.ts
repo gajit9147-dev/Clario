@@ -47,17 +47,21 @@ const INVENTED_RANGE_PATTERN =
 
 const CONTRADICTION_PATTERNS_BY_STATUS: Readonly<Record<ComparisonStatus, readonly RegExp[]>> = {
   BELOW_RANGE: [
-    /\bwithin\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\bwithin\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+(?:range|limits)\b/i,
     /\bin\s+(?:the\s+)?(?:normal|reference)\s+range\b/i,
     /\babove\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\bhigher\s+than\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\bnot\s+abnormal\b/i,
     /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks|falls)\s+(?:completely\s+)?(?:normal|high|elevated)\b/i,
     /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:completely\s+)?(?:normal|high|elevated)\b/i,
     /\bnothing\s+to\s+worry\s+about\b/i,
   ],
   ABOVE_RANGE: [
-    /\bwithin\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\bwithin\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+(?:range|limits)\b/i,
     /\bin\s+(?:the\s+)?(?:normal|reference)\s+range\b/i,
     /\bbelow\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\blower\s+than\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\bnot\s+abnormal\b/i,
     /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks|falls)\s+(?:completely\s+)?(?:normal|low|decreased)\b/i,
     /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:completely\s+)?(?:normal|low|decreased)\b/i,
     /\bnothing\s+to\s+worry\s+about\b/i,
@@ -65,9 +69,10 @@ const CONTRADICTION_PATTERNS_BY_STATUS: Readonly<Record<ComparisonStatus, readon
   WITHIN_RANGE: [
     /\bbelow\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
     /\babove\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
-    /\boutside\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
-    /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks)\s+(?:abnormal|elevated|low|high)\b/i,
-    /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:abnormal|elevated|low|high)\b/i,
+    /\b(?:lower|higher)\s+than\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+range\b/i,
+    /\boutside\s+(?:the\s+)?(?:supplied\s+)?(?:normal|reference)\s+(?:range|limits)\b/i,
+    /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks)\s+(?:not\s+normal|abnormal|elevated|low|high)\b/i,
+    /\b(?:is|are)\s+(?:your|this|my)\b[^.?!]{0,40}\b(?:not\s+normal|abnormal|elevated|low|high)\b/i,
   ],
   NOT_ASSESSED: [
     /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks|falls)\s+(?:below|within|above|outside)\b/i,

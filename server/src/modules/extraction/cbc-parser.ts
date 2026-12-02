@@ -1,5 +1,4 @@
 import type { NormalizationService } from '../normalization/index.js';
-import { resolveVerifiedUnit } from '../normalization/index.js';
 import type { ExtractedObservationInput } from './extraction.types.js';
 
 export interface CbcParseResult {
@@ -9,10 +8,10 @@ export interface CbcParseResult {
 }
 
 const VALUE_AND_RANGE_LINE_PATTERN =
-  /^([A-Za-z][A-Za-z0-9\s()/%-]{1,60}?)(?:\s*[:|]\s*|\s{2,}|\t|\s+(?=[+-]?(?:\d+\.?\d*|\.\d+)(?:\s|$)))([+-]?(?:\d+\.?\d*|\.\d+)|[A-Za-z]+)(?:\s+([A-Za-z0-9%^/*._-]+))?(?:\s+(?:\(([^)]+)\)|((?:<=|>=|<|>|≤|≥)\s*[+-]?(?:\d+\.?\d*|\.\d+)|[+-]?(?:\d+\.?\d*|\.\d+)\s*(?:-|–|—)\s*[+-]?(?:\d+\.?\d*|\.\d+))))?\s*$/;
+  /^([A-Za-z][A-Za-z0-9\s()/%-]{1,60}?)(?:\s*[:|]\s*|\s{2,}|\t|\s+(?=[+-]?(?:\d+\.?\d*|\.\d+)(?:\s|$)))([+-]?(?:\d+\.?\d*|\.\d+)|[A-Za-z]+)(?:\s+([A-Za-z0-9%^/*._-]+))?(?:\s+(?:\(\s*((?:<=|>=|<|>|≤|≥)\s*[+-]?(?:\d+\.?\d*|\.\d+)|[+-]?(?:\d+\.?\d*|\.\d+)\s*(?:-|–|—)\s*[+-]?(?:\d+\.?\d*|\.\d+))\s*\)|((?:<=|>=|<|>|≤|≥)\s*[+-]?(?:\d+\.?\d*|\.\d+)|[+-]?(?:\d+\.?\d*|\.\d+)\s*(?:-|–|—)\s*[+-]?(?:\d+\.?\d*|\.\d+))))?\s*$/;
 
 const TRAILING_RANGE_PATTERN =
-  /\s*(?:\(([^)]+)\)|((?:<=|>=|<|>|≤|≥)\s*[+-]?(?:\d+\.?\d*|\.\d+)|[+-]?(?:\d+\.?\d*|\.\d+)\s*(?:-|–|—)\s*[+-]?(?:\d+\.?\d*|\.\d+)))\s*$/;
+  /\s*(?:\(\s*((?:<=|>=|<|>|≤|≥)\s*[+-]?(?:\d+\.?\d*|\.\d+)|[+-]?(?:\d+\.?\d*|\.\d+)\s*(?:-|–|—)\s*[+-]?(?:\d+\.?\d*|\.\d+))\s*\)|((?:<=|>=|<|>|≤|≥)\s*[+-]?(?:\d+\.?\d*|\.\d+)|[+-]?(?:\d+\.?\d*|\.\d+)\s*(?:-|–|—)\s*[+-]?(?:\d+\.?\d*|\.\d+)))\s*$/;
 
 function cleanCandidateTestName(raw: string): string {
   return raw
@@ -25,24 +24,14 @@ function splitUnitAndRange(
   candidateUnit: string | undefined,
   candidateRange: string | undefined,
 ): { unit: string | null; range: string | null } {
-  if (candidateRange !== undefined && candidateRange.trim().length > 0) {
-    return {
-      unit:
-        candidateUnit !== undefined && candidateUnit.trim().length > 0
-          ? candidateUnit.trim()
-          : null,
-      range: candidateRange.trim(),
-    };
-  }
-  if (candidateUnit === undefined || candidateUnit.trim().length === 0) {
-    return { unit: null, range: null };
-  }
-  const trimmed = candidateUnit.trim();
-  if (resolveVerifiedUnit(trimmed) !== null) {
-    return { unit: trimmed, range: null };
-  }
-  return { unit: trimmed, range: null };
+  const unit =
+    candidateUnit !== undefined && candidateUnit.trim().length > 0 ? candidateUnit.trim() : null;
+  const range =
+    candidateRange !== undefined && candidateRange.trim().length > 0 ? candidateRange.trim() : null;
+  return { unit, range };
 }
+
+const TRAILING_NOTE_PATTERN = /\s*\([A-Za-z][A-Za-z\s.,/-]{0,30}\)\s*$/;
 
 function parseSingleLine(
   rawLine: string,
@@ -53,7 +42,7 @@ function parseSingleLine(
     return null;
   }
 
-  let workingLine = trimmed;
+  let workingLine = trimmed.replace(TRAILING_NOTE_PATTERN, '').trim();
   let extractedRange: string | undefined;
 
   const trailingRangeMatch = TRAILING_RANGE_PATTERN.exec(workingLine);

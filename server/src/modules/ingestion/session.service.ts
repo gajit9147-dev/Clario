@@ -6,7 +6,7 @@ import {
   type ExtractedObservationInput,
   type ObservationConfirmationPatch,
 } from '../extraction/index.js';
-import { NotFoundError } from '../../utils/errors.js';
+import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 
 export interface ReportSession {
   readonly sessionId: string;
@@ -33,6 +33,11 @@ export class SessionAccessDeniedError extends Error {
 export interface ReportSessionStore {
   createSession(observations: readonly ExtractedObservationInput[]): ReportSession;
   getSession(sessionId: string, accessToken: string): PublicReportSession;
+  addObservation(
+    sessionId: string,
+    accessToken: string,
+    observation: ExtractedObservationInput,
+  ): PublicReportSession;
   confirmObservation(
     sessionId: string,
     accessToken: string,
@@ -101,6 +106,25 @@ export function createInMemoryReportSessionStore(): ReportSessionStore {
 
     getSession(sessionId: string, accessToken: string): PublicReportSession {
       return toPublicSession(getAuthorizedSession(sessionId, accessToken));
+    },
+
+    addObservation(
+      sessionId: string,
+      accessToken: string,
+      observationInput: ExtractedObservationInput,
+    ): PublicReportSession {
+      const existing = getAuthorizedSession(sessionId, accessToken);
+      if (existing.observations.length >= 30) {
+        throw new BadRequestError('Maximum of 30 observations per report session exceeded');
+      }
+      const added = buildExtractedObservation(observationInput);
+      const updatedSession: ReportSession = {
+        ...existing,
+        updatedAt: new Date().toISOString(),
+        observations: [...existing.observations, added],
+      };
+      sessions.set(sessionId, updatedSession);
+      return toPublicSession(updatedSession);
     },
 
     confirmObservation(

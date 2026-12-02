@@ -1,7 +1,9 @@
 export {
   createNormalizationService,
   type NormalizationService,
+  type NormalizationStatus,
   type NormalizedConceptMatch,
+  type NormalizedObservation,
   type NormalizedUnitResult,
 } from './normalization.service.js';
 export {

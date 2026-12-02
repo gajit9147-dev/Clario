@@ -43,3 +43,15 @@ export const confirmObservationBodySchema = z
     verificationStatus: z.enum(['CONFIRMED', 'CORRECTED', 'REJECTED']),
   })
   .strict();
+
+export const addManualObservationBodySchema = extractedObservationInputSchema;
+
+export const parseTextReportBodySchema = z
+  .object({
+    reportText: z
+      .string({ required_error: 'reportText is required' })
+      .trim()
+      .min(1, 'reportText cannot be blank')
+      .max(50000, 'reportText exceeds maximum allowed length of 50000 characters'),
+  })
+  .strict();

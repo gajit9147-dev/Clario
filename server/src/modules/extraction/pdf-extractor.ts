@@ -1,0 +1,104 @@
+import { extractTextItems, inspectPages } from 'unpdf';
+import { BadRequestError } from '../../utils/errors.js';
+
+export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+const PDF_MAGIC_HEADER = '%PDF-';
+
+export interface PdfExtractionResult {
+  readonly totalPages: number;
+  readonly lines: readonly string[];
+  readonly fullText: string;
+}
+
+interface PositionedItem {
+  readonly str: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+function reconstructLinesFromPageItems(items: readonly PositionedItem[]): string[] {
+  const nonEmpty = items.filter((item) => item.str.trim().length > 0);
+  if (nonEmpty.length === 0) {
+    return [];
+  }
+
+  const sorted = [...nonEmpty].sort((a, b) => {
+    const yDiff = b.y - a.y;
+    if (Math.abs(yDiff) > 3) {
+      return yDiff;
+    }
+    return a.x - b.x;
+  });
+
+  const rows: PositionedItem[][] = [];
+  for (const item of sorted) {
+    const lastRow = rows[rows.length - 1];
+    const anchor = lastRow?.[0];
+    if (lastRow !== undefined && anchor !== undefined && Math.abs(anchor.y - item.y) <= 3) {
+      lastRow.push(item);
+    } else {
+      rows.push([item]);
+    }
+  }
+
+  return rows
+    .map((row) =>
+      [...row]
+        .sort((a, b) => a.x - b.x)
+        .map((item) => item.str.trim())
+        .join('  '),
+    )
+    .filter((line) => line.trim().length > 0);
+}
+
+export function assertValidPdfBuffer(buffer: Buffer): void {
+  if (buffer.length === 0) {
+    throw new BadRequestError('Uploaded PDF file is empty');
+  }
+  if (buffer.length > MAX_PDF_BYTES) {
+    throw new BadRequestError(
+      `Uploaded PDF exceeds maximum size of ${String(MAX_PDF_BYTES / (1024 * 1024))} MB`,
+    );
+  }
+  const header = buffer.subarray(0, PDF_MAGIC_HEADER.length).toString('ascii');
+  if (header !== PDF_MAGIC_HEADER) {
+    throw new BadRequestError('Uploaded file is not a valid PDF document');
+  }
+}
+
+export async function extractTextFromPdfBuffer(buffer: Buffer): Promise<PdfExtractionResult> {
+  assertValidPdfBuffer(buffer);
+
+  try {
+    const extracted = await extractTextItems(new Uint8Array(buffer));
+
+    const lines: string[] = [];
+    for (const pageItems of extracted.items) {
+      lines.push(...reconstructLinesFromPageItems(pageItems));
+    }
+
+    const fullText = lines.join('\n').trim();
+    if (fullText.length === 0) {
+      const pageInspection = await inspectPages(new Uint8Array(buffer));
+      const hasImages = pageInspection.pages.some((p) => p.imageCount > 0);
+      throw new BadRequestError(
+        hasImages
+          ? 'PDF appears to be a scanned image without selectable text; please enter CBC values manually'
+          : 'PDF contains no extractable text',
+      );
+    }
+
+    return {
+      totalPages: extracted.totalPages,
+      lines,
+      fullText,
+    };
+  } catch (err) {
+    if (err instanceof BadRequestError) {
+      throw err;
+    }
+    throw new BadRequestError(
+      'Unable to parse PDF document; the file may be encrypted or malformed',
+    );
+  }
+}

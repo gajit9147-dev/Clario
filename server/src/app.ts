@@ -84,6 +84,7 @@ export function createApp(options: CreateAppOptions): Express {
       env,
       knowledgeService,
       sessionStore,
+      normalizationService,
       analysisService,
       explanationService,
       explanationRateLimiter,

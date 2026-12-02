@@ -1,0 +1,273 @@
+import type { z } from 'zod';
+import {
+  analysisResponseDataSchema,
+  apiErrorEnvelopeSchema,
+  createSessionDataSchema,
+  createSuccessEnvelopeSchema,
+  deleteSessionDataSchema,
+  explanationsResponseDataSchema,
+  updatedSessionDataSchema,
+  uploadPdfSessionDataSchema,
+  type AnalysisResponseData,
+  type CreateSessionData,
+  type DeleteSessionData,
+  type ExplanationsResponseData,
+  type ObservationDraftInput,
+  type SessionCredentials,
+  type UpdatedSessionData,
+  type UploadPdfSessionData,
+  type VerificationStatus,
+} from '../types/api';
+
+export class ApiClientError extends Error {
+  public readonly statusCode: number;
+  public readonly code: string;
+  public readonly isSessionExpired: boolean;
+
+  constructor(options: {
+    message: string;
+    statusCode: number;
+    code: string;
+    isSessionExpired?: boolean;
+  }) {
+    super(options.message);
+    this.name = 'ApiClientError';
+    this.statusCode = options.statusCode;
+    this.code = options.code;
+    this.isSessionExpired = options.isSessionExpired ?? false;
+  }
+}
+
+export interface ClarioApiClient {
+  createManualSession(observations: readonly ObservationDraftInput[]): Promise<CreateSessionData>;
+  uploadPdfReport(file: File): Promise<UploadPdfSessionData>;
+  addManualObservation(
+    credentials: SessionCredentials,
+    observation: ObservationDraftInput,
+  ): Promise<UpdatedSessionData>;
+  confirmObservation(
+    credentials: SessionCredentials,
+    observationId: string,
+    patch: {
+      rawTestName?: string;
+      rawValue?: string | number | null;
+      rawUnit?: string | null;
+      rawReferenceRange?: string | null;
+      verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
+    },
+  ): Promise<UpdatedSessionData>;
+  runAnalysis(credentials: SessionCredentials): Promise<AnalysisResponseData>;
+  generateExplanations(credentials: SessionCredentials): Promise<ExplanationsResponseData>;
+  deleteSession(credentials: SessionCredentials): Promise<DeleteSessionData>;
+}
+
+export interface ApiClientConfig {
+  readonly baseUrl?: string;
+  readonly timeoutMs?: number;
+  readonly fetchFn?: typeof fetch;
+}
+
+const DEFAULT_TIMEOUT_MS = 25_000;
+
+export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiClient {
+  const baseUrl = config.baseUrl ?? '/api/v1';
+  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const fetchImpl = config.fetchFn ?? fetch;
+
+  async function requestValidated<T extends z.ZodTypeAny>(
+    path: string,
+    init: RequestInit,
+    dataSchema: T,
+  ): Promise<z.infer<T>> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, timeoutMs);
+
+    try {
+      const response = await fetchImpl(`${baseUrl}${path}`, {
+        ...init,
+        signal: controller.signal,
+      });
+
+      let jsonBody: unknown;
+      try {
+        jsonBody = (await response.json()) as unknown;
+      } catch {
+        throw new ApiClientError({
+          message: response.ok
+            ? 'Received a malformed response from the server.'
+            : `Request failed with status ${String(response.status)}.`,
+          statusCode: response.status,
+          code: 'INVALID_RESPONSE',
+        });
+      }
+
+      if (!response.ok) {
+        const parsedError = apiErrorEnvelopeSchema.safeParse(jsonBody);
+        if (parsedError.success) {
+          const { code, message } = parsedError.data.error;
+          const isExpired =
+            response.status === 404 &&
+            (code === 'NOT_FOUND' || message.toLowerCase().includes('expired'));
+          throw new ApiClientError({
+            message: isExpired
+              ? 'Your temporary report session has expired or was already deleted.'
+              : message,
+            statusCode: response.status,
+            code,
+            isSessionExpired: isExpired,
+          });
+        }
+
+        throw new ApiClientError({
+          message: `Request failed with status ${String(response.status)}.`,
+          statusCode: response.status,
+          code: 'HTTP_ERROR',
+        });
+      }
+
+      const envelopeSchema = createSuccessEnvelopeSchema(dataSchema);
+      const parsedSuccess = envelopeSchema.safeParse(jsonBody);
+      if (!parsedSuccess.success) {
+        throw new ApiClientError({
+          message: 'Server response did not match the expected data format.',
+          statusCode: 502,
+          code: 'INVALID_RESPONSE',
+        });
+      }
+
+      return parsedSuccess.data.data;
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        throw err;
+      }
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new ApiClientError({
+          message: 'The request timed out. Please try again.',
+          statusCode: 504,
+          code: 'TIMEOUT',
+        });
+      }
+      throw new ApiClientError({
+        message: 'Unable to reach the Clario backend service.',
+        statusCode: 0,
+        code: 'NETWORK_ERROR',
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  function mapDraftObservation(
+    item: ObservationDraftInput,
+    verificationStatus?: VerificationStatus,
+  ) {
+    return {
+      rawTestName: item.rawTestName.trim(),
+      rawValue: item.rawValue.trim(),
+      rawUnit: item.rawUnit.trim().length > 0 ? item.rawUnit.trim() : null,
+      rawReferenceRange:
+        item.rawReferenceRange.trim().length > 0 ? item.rawReferenceRange.trim() : null,
+      ...(verificationStatus !== undefined ? { verificationStatus } : {}),
+    };
+  }
+
+  return {
+    createManualSession(observations) {
+      return requestValidated(
+        '/reports/sessions',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            observations: observations.map((item) => mapDraftObservation(item, 'CONFIRMED')),
+          }),
+        },
+        createSessionDataSchema,
+      );
+    },
+
+    uploadPdfReport(file) {
+      const formData = new FormData();
+      formData.append('file', file);
+      return requestValidated(
+        '/reports/sessions/upload-pdf',
+        {
+          method: 'POST',
+          body: formData,
+        },
+        uploadPdfSessionDataSchema,
+      );
+    },
+
+    addManualObservation(credentials, observation) {
+      return requestValidated(
+        `/reports/sessions/${encodeURIComponent(credentials.sessionId)}/observations`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-session-token': credentials.accessToken,
+          },
+          body: JSON.stringify(mapDraftObservation(observation, 'CONFIRMED')),
+        },
+        updatedSessionDataSchema,
+      );
+    },
+
+    confirmObservation(credentials, observationId, patch) {
+      return requestValidated(
+        `/reports/sessions/${encodeURIComponent(credentials.sessionId)}/observations/${encodeURIComponent(observationId)}/confirm`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-session-token': credentials.accessToken,
+          },
+          body: JSON.stringify(patch),
+        },
+        updatedSessionDataSchema,
+      );
+    },
+
+    runAnalysis(credentials) {
+      return requestValidated(
+        `/reports/sessions/${encodeURIComponent(credentials.sessionId)}/analysis`,
+        {
+          method: 'GET',
+          headers: {
+            'x-session-token': credentials.accessToken,
+          },
+        },
+        analysisResponseDataSchema,
+      );
+    },
+
+    generateExplanations(credentials) {
+      return requestValidated(
+        `/reports/sessions/${encodeURIComponent(credentials.sessionId)}/explanations`,
+        {
+          method: 'POST',
+          headers: {
+            'x-session-token': credentials.accessToken,
+          },
+        },
+        explanationsResponseDataSchema,
+      );
+    },
+
+    deleteSession(credentials) {
+      return requestValidated(
+        `/reports/sessions/${encodeURIComponent(credentials.sessionId)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            'x-session-token': credentials.accessToken,
+          },
+        },
+        deleteSessionDataSchema,
+      );
+    },
+  };
+}

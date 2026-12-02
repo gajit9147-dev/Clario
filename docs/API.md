@@ -108,9 +108,17 @@ API Prefix: `/api/v1`
 
 - **GET** `/api/v1/reports/sessions/:sessionId`
 - **Headers**: `x-session-token: <accessToken>`
-- **200 OK**: Returns session observations.
+- **200 OK**: Returns `{ sessionId, createdAt, updatedAt, expiresAt, observations }` (never returns `accessToken`).
 - **403 Forbidden** (`FORBIDDEN`): Missing or invalid `x-session-token`.
-- **404 Not Found** (`NOT_FOUND`): Unknown `sessionId`.
+- **404 Not Found** (`NOT_FOUND`): Unknown or expired `sessionId`.
+
+### 6c. Delete Report Session
+
+- **DELETE** `/api/v1/reports/sessions/:sessionId`
+- **Headers**: `x-session-token: <accessToken>`
+- **200 OK**: Returns `{ deleted: true, sessionId }`.
+- **403 Forbidden** (`FORBIDDEN`): Missing or invalid `x-session-token`.
+- **404 Not Found** (`NOT_FOUND`): Unknown, already deleted, or expired `sessionId`.
 
 ### 6a. Add Manual Observation to Session
 

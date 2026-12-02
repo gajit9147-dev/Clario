@@ -417,25 +417,36 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
       }),
     ).toThrowError(/Invalid canonical conceptCode/);
 
-    // Nested metadata cannot leak PII or unallowlisted fields into logs
+    // Nested metadata cannot leak PII, access tokens, or raw report contents into logs
     const sanitized = sanitizeForSafeLogging({
       requestId: 'req-123',
       statusCode: 200,
+      accessToken: 'secret-session-token-123',
+      rawText: 'Hemoglobin 10.5 g/dL raw report line',
       patientDetails: {
         fullName: 'Alice Patient',
         contact: {
           phone: '555-867-5309',
           email: 'alice@example.com',
         },
-        nestedArray: ['secret note', { mrn: '123456' }],
+        auth: {
+          accessToken: 'nested-token-456',
+        },
+        nestedArray: ['secret note', { mrn: '123456', reportText: 'uploaded pdf content' }],
       },
       extraDebug: 'Patient Name: Bob Smith',
     });
 
     expect(sanitized['requestId']).toBe('req-123');
     expect(sanitized['statusCode']).toBe(200);
+    expect(sanitized['accessToken']).toBe('[REDACTED]');
+    expect(sanitized['rawText']).toBe('[REDACTED]');
     expect(sanitized['extraDebug']).toBe('[REDACTED]');
     const serialized = JSON.stringify(sanitized);
+    expect(serialized).not.toContain('secret-session-token-123');
+    expect(serialized).not.toContain('nested-token-456');
+    expect(serialized).not.toContain('Hemoglobin 10.5');
+    expect(serialized).not.toContain('uploaded pdf content');
     expect(serialized).not.toContain('Alice Patient');
     expect(serialized).not.toContain('555-867-5309');
     expect(serialized).not.toContain('alice@example.com');

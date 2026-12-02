@@ -46,14 +46,33 @@ export function matchExplanationsToResults(
     }
   }
 
+  let hasMissingExplanationId = false;
+  let hasUnknownExplanationId = false;
   const explanationsByObservationId = new Map<string, GroundedExplanation[]>();
+
   for (const explanation of explanations) {
     const id = normalizeObservationId(explanation.observationId);
-    if (id !== null) {
-      const bucket = explanationsByObservationId.get(id) ?? [];
-      bucket.push(explanation);
-      explanationsByObservationId.set(id, bucket);
+    if (id === null) {
+      hasMissingExplanationId = true;
+      continue;
     }
+    if (!analysisIdCounts.has(id)) {
+      hasUnknownExplanationId = true;
+    }
+    const bucket = explanationsByObservationId.get(id) ?? [];
+    bucket.push(explanation);
+    explanationsByObservationId.set(id, bucket);
+  }
+
+  if (hasUnknownExplanationId || hasMissingExplanationId) {
+    const batchReason = hasUnknownExplanationId
+      ? 'Unexpected or unknown explanation observation IDs were returned by the server, so educational explanations were withheld for safety.'
+      : 'An explanation returned by the server was missing its observation ID, so educational explanations were withheld for safety.';
+    return analysisResults.map((analysis) => ({
+      analysis,
+      explanation: undefined,
+      unavailableReason: batchReason,
+    }));
   }
 
   return analysisResults.map((analysis) => {

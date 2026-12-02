@@ -54,6 +54,9 @@ export function ExtractionReviewScreen({
 
   async function handleAddSubmit(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
+    if (isBusy) {
+      return;
+    }
     const check = validateManualObservationRows([draft]);
     if (!check.valid) {
       const firstRowErr = check.rowErrors[0];
@@ -188,10 +191,12 @@ export function ExtractionReviewScreen({
             </button>
             <button
               type="button"
+              disabled={isBusy}
               onClick={() => {
+                setDraftError(null);
                 setShowAddForm(false);
               }}
-              className="rounded-lg border border-[#CBD8D1] bg-white px-3.5 py-2 text-xs font-medium text-[#17251F]"
+              className="rounded-lg border border-[#CBD8D1] bg-white px-3.5 py-2 text-xs font-medium text-[#17251F] disabled:opacity-50"
             >
               Cancel
             </button>

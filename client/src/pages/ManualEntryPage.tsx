@@ -71,6 +71,9 @@ export function ManualEntryPage({
 
   function handleProceedToReview(event: SyntheticEvent): void {
     event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
     const validation = validateManualObservationRows(rows);
     if (!validation.valid) {
       setFormError(validation.formError);
@@ -83,6 +86,9 @@ export function ManualEntryPage({
   }
 
   function handleConfirmAndSubmit(): void {
+    if (isSubmitting) {
+      return;
+    }
     void onSubmitRows(rows);
   }
 

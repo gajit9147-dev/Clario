@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ApiClientError, createClarioApiClient, type ClarioApiClient } from '../services/apiClient';
 import type {
   AnalysisResult,
@@ -77,8 +77,12 @@ function toFriendlyError(err: unknown): { message: string; expired: boolean } {
 
 export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiClient()) {
   const [state, setState] = useState<ClarioWorkflowState>(INITIAL_STATE);
+  const inFlightActionRef = useRef(false);
 
   const navigateTo = useCallback((screen: WorkflowScreen) => {
+    if (inFlightActionRef.current) {
+      return;
+    }
     setState((prev) => ({
       ...prev,
       screen,
@@ -89,6 +93,9 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
   }, []);
 
   const requestStartOver = useCallback(() => {
+    if (inFlightActionRef.current) {
+      return;
+    }
     setState((prev) => {
       if (prev.isBusy) {
         return prev;
@@ -112,12 +119,16 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
   }, []);
 
   const confirmStartOverAndDelete = useCallback(async () => {
+    if (inFlightActionRef.current) {
+      return;
+    }
     const activeCredentials = state.credentials;
     if (activeCredentials === null) {
       setState(INITIAL_STATE);
       return;
     }
 
+    inFlightActionRef.current = true;
     setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
     try {
       await apiClient.deleteSession(activeCredentials);
@@ -143,10 +154,12 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         errorMessage: `Unable to confirm session removal from application memory: ${message}`,
         isBusy: false,
       }));
+    } finally {
+      inFlightActionRef.current = false;
     }
   }, [apiClient, state.credentials]);
 
-  const runAnalysisAndExplanations = useCallback(
+  const executeAnalysisAndExplanations = useCallback(
     async (credentials: SessionCredentials, skipAnalysisIfAlreadyCompleted: boolean) => {
       setState((prev) => ({
         ...prev,
@@ -200,6 +213,10 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
 
   const uploadPdf = useCallback(
     async (file: File) => {
+      if (inFlightActionRef.current) {
+        return;
+      }
+      inFlightActionRef.current = true;
       setState((prev) => ({
         ...prev,
         processingStage: 'UPLOADING_PDF',
@@ -237,6 +254,8 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           errorMessage: message,
           isBusy: false,
         }));
+      } finally {
+        inFlightActionRef.current = false;
       }
     },
     [apiClient],
@@ -244,9 +263,14 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
 
   const submitManualObservations = useCallback(
     async (rows: readonly ObservationDraftInput[]) => {
+      if (inFlightActionRef.current) {
+        return;
+      }
+      inFlightActionRef.current = true;
+      // Keep the user on the manual confirmation screen while createManualSession runs
+      // so any network/validation/timeout failure preserves all entered rows for retry.
       setState((prev) => ({
         ...prev,
-        screen: 'processing',
         processingStage: 'CREATING_SESSION',
         errorMessage: null,
         deletionConfirmedMessage: null,
@@ -270,7 +294,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           uploadWarnings: [],
           analysisCompletedForSession: false,
         }));
-        await runAnalysisAndExplanations(credentials, false);
+        await executeAnalysisAndExplanations(credentials, false);
       } catch (err) {
         const { message } = toFriendlyError(err);
         setState((prev) => ({
@@ -280,9 +304,11 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           errorMessage: message,
           isBusy: false,
         }));
+      } finally {
+        inFlightActionRef.current = false;
       }
     },
-    [apiClient, runAnalysisAndExplanations],
+    [apiClient, executeAnalysisAndExplanations],
   );
 
   const confirmOrEditObservation = useCallback(
@@ -296,10 +322,11 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
       },
     ): Promise<boolean> => {
-      if (state.credentials === null || state.isBusy) {
+      if (state.credentials === null || inFlightActionRef.current) {
         return false;
       }
 
+      inFlightActionRef.current = true;
       setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
       try {
         const updated = await apiClient.confirmObservation(state.credentials, observationId, patch);
@@ -322,17 +349,20 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           isBusy: false,
         }));
         return false;
+      } finally {
+        inFlightActionRef.current = false;
       }
     },
-    [apiClient, state.credentials, state.isBusy],
+    [apiClient, state.credentials],
   );
 
   const addObservationToSession = useCallback(
     async (row: ObservationDraftInput): Promise<boolean> => {
-      if (state.credentials === null || state.isBusy) {
+      if (state.credentials === null || inFlightActionRef.current) {
         return false;
       }
 
+      inFlightActionRef.current = true;
       setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
       try {
         const updated = await apiClient.addManualObservation(state.credentials, row);
@@ -355,28 +385,31 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           isBusy: false,
         }));
         return false;
+      } finally {
+        inFlightActionRef.current = false;
       }
     },
-    [apiClient, state.credentials, state.isBusy],
+    [apiClient, state.credentials],
   );
 
   const processReviewedSession = useCallback(async () => {
-    if (state.credentials === null || state.isBusy) {
+    if (state.credentials === null || inFlightActionRef.current) {
       return;
     }
-    await runAnalysisAndExplanations(state.credentials, state.analysisCompletedForSession);
-  }, [
-    runAnalysisAndExplanations,
-    state.analysisCompletedForSession,
-    state.credentials,
-    state.isBusy,
-  ]);
+    inFlightActionRef.current = true;
+    try {
+      await executeAnalysisAndExplanations(state.credentials, state.analysisCompletedForSession);
+    } finally {
+      inFlightActionRef.current = false;
+    }
+  }, [executeAnalysisAndExplanations, state.analysisCompletedForSession, state.credentials]);
 
   const deleteCurrentSession = useCallback(async () => {
-    if (state.credentials === null || state.isBusy) {
+    if (state.credentials === null || inFlightActionRef.current) {
       return;
     }
 
+    inFlightActionRef.current = true;
     setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
     try {
       await apiClient.deleteSession(state.credentials);
@@ -397,8 +430,10 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         credentials: expired ? null : prev.credentials,
         isBusy: false,
       }));
+    } finally {
+      inFlightActionRef.current = false;
     }
-  }, [apiClient, state.credentials, state.isBusy]);
+  }, [apiClient, state.credentials]);
 
   return {
     state,

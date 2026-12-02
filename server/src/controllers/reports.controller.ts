@@ -94,6 +94,24 @@ export function createReportsController(deps: {
       }
     },
 
+    deleteSession: (req: Request, res: Response, next: NextFunction): void => {
+      try {
+        const validated = res.locals['validated'] as { params?: { sessionId: string } } | undefined;
+        const sessionId =
+          validated?.params?.sessionId ??
+          (typeof req.params['sessionId'] === 'string' ? req.params['sessionId'] : '');
+        const token = readSessionAccessToken(req);
+        deps.sessionStore.deleteSession(sessionId, token);
+        sendSuccess(res, 200, { deleted: true, sessionId });
+      } catch (err) {
+        if (err instanceof SessionAccessDeniedError) {
+          next(new ForbiddenError(err.message));
+          return;
+        }
+        next(err);
+      }
+    },
+
     addManualObservation: (req: Request, res: Response, next: NextFunction): void => {
       try {
         const validated = res.locals['validated'] as

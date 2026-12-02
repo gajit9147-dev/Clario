@@ -47,7 +47,12 @@ export function createApp(options: CreateAppOptions): Express {
       maxRetries: env.GEMINI_MAX_RETRIES,
     });
   const explanationService = createExplanationService({ ragService, geminiClient });
-  const sessionStore = options.sessionStore ?? createInMemoryReportSessionStore();
+  const sessionStore =
+    options.sessionStore ??
+    createInMemoryReportSessionStore({
+      ttlMs: env.SESSION_TTL_MS,
+      cleanupIntervalMs: env.SESSION_CLEANUP_INTERVAL_MS,
+    });
   const explanationRateLimiter = createRateLimiter({
     windowMs: env.AI_RATE_LIMIT_WINDOW_MS,
     maxRequests: env.AI_RATE_LIMIT_MAX,

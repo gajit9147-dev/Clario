@@ -1,6 +1,7 @@
 export {
-  buildMinimizedAiObservationPayload,
+  buildAllowlistedAiObservationPayload,
   redactPiiText,
   sanitizeForSafeLogging,
-  type SafeObservationInput,
+  type AllowlistedAiObservationInput,
+  type AllowlistedAiObservationPayload,
 } from './privacy.service.js';

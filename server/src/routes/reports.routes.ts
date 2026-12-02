@@ -52,6 +52,12 @@ export function createReportsRouter(deps: {
     controller.getSession,
   );
 
+  router.delete(
+    '/sessions/:sessionId',
+    validateRequest({ params: sessionParamsSchema }),
+    controller.deleteSession,
+  );
+
   router.post(
     '/sessions/:sessionId/observations',
     validateRequest({

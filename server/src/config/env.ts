@@ -28,6 +28,8 @@ const envSchema = z.object({
   GEMINI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
   AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(30),
   AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  SESSION_TTL_MS: z.coerce.number().int().min(1000).max(86400000).default(1800000),
+  SESSION_CLEANUP_INTERVAL_MS: z.coerce.number().int().min(0).max(3600000).default(300000),
 });
 
 export type EnvConfig = z.infer<typeof envSchema> & {

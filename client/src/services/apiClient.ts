@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import {
   analysisResponseDataSchema,
   apiErrorEnvelopeSchema,
@@ -125,7 +125,7 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
   async function requestValidated<TOutput>(
     path: string,
     init: RequestInit,
-    dataSchema: z.ZodType<TOutput>,
+    dataSchema: z.ZodMiniType<TOutput>,
     requestTimeoutMs: number = defaultTimeoutMs,
   ): Promise<TOutput> {
     const controller = new AbortController();

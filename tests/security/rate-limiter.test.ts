@@ -14,11 +14,7 @@ function invokeLimiter(
 ): { error: unknown; setHeader: ReturnType<typeof vi.fn> } {
   const next = vi.fn<NextFunction>();
   const setHeader = vi.fn();
-  limiter(
-    { ip } as Request,
-    { setHeader } as unknown as Response,
-    next,
-  );
+  limiter({ ip } as Request, { setHeader } as unknown as Response, next);
   return { error: next.mock.calls[0]?.[0], setHeader };
 }
 

@@ -8,8 +8,15 @@ const PDF_MAGIC_HEADER = '%PDF-';
 export interface PdfExtractionResult {
   readonly totalPages: number;
   readonly lines: readonly string[];
+  /** 1-based page number for each entry in `lines`, so page boundaries are preserved. */
+  readonly linePages: readonly number[];
   readonly fullText: string;
 }
+
+export type PdfInspectionOutcome =
+  | { readonly kind: 'TEXT_LAYER'; readonly result: PdfExtractionResult }
+  | { readonly kind: 'SCANNED'; readonly totalPages: number }
+  | { readonly kind: 'EMPTY'; readonly totalPages: number };
 
 interface PositionedItem {
   readonly str: string;
@@ -68,6 +75,22 @@ export function assertValidPdfBuffer(buffer: Buffer): void {
 }
 
 export async function extractTextFromPdfBuffer(buffer: Buffer): Promise<PdfExtractionResult> {
+  const outcome = await inspectAndExtractPdf(buffer);
+  if (outcome.kind === 'TEXT_LAYER') {
+    return outcome.result;
+  }
+  throw new BadRequestError(
+    outcome.kind === 'SCANNED'
+      ? 'PDF appears to be a scanned image without selectable text; please enter CBC values manually'
+      : 'PDF contains no extractable text',
+  );
+}
+
+/**
+ * Extracts the digital text layer when there is one. A PDF with no text but with images is reported
+ * as SCANNED so the caller can decide whether to run OCR. Digital extraction is never replaced by OCR.
+ */
+export async function inspectAndExtractPdf(buffer: Buffer): Promise<PdfInspectionOutcome> {
   assertValidPdfBuffer(buffer);
 
   try {
@@ -86,24 +109,25 @@ export async function extractTextFromPdfBuffer(buffer: Buffer): Promise<PdfExtra
     }
 
     const lines: string[] = [];
-    for (const pageItems of extracted.items) {
-      lines.push(...reconstructLinesFromPageItems(pageItems));
-    }
+    const linePages: number[] = [];
+    extracted.items.forEach((pageItems, pageIndex) => {
+      for (const line of reconstructLinesFromPageItems(pageItems)) {
+        lines.push(line);
+        linePages.push(pageIndex + 1);
+      }
+    });
 
     const fullText = lines.join('\n').trim();
     if (fullText.length === 0) {
       const hasImages = pageInspection.pages.some((p) => p.imageCount > 0);
-      throw new BadRequestError(
-        hasImages
-          ? 'PDF appears to be a scanned image without selectable text; please enter CBC values manually'
-          : 'PDF contains no extractable text',
-      );
+      return hasImages
+        ? { kind: 'SCANNED', totalPages: extracted.totalPages }
+        : { kind: 'EMPTY', totalPages: extracted.totalPages };
     }
 
     return {
-      totalPages: extracted.totalPages,
-      lines,
-      fullText,
+      kind: 'TEXT_LAYER',
+      result: { totalPages: extracted.totalPages, lines, linePages, fullText },
     };
   } catch (err) {
     if (err instanceof BadRequestError) {

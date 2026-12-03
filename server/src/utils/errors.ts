@@ -6,6 +6,7 @@ export type ErrorCode =
   | 'CONFLICT'
   | 'PAYLOAD_TOO_LARGE'
   | 'RATE_LIMITED'
+  | 'OCR_TIMEOUT'
   | 'SERVICE_UNAVAILABLE'
   | 'AI_UNAVAILABLE'
   | 'AI_TIMEOUT'

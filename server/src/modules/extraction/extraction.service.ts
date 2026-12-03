@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { BadRequestError } from '../../utils/errors.js';
 import type {
   ExtractedObservation,
   ExtractedObservationInput,
@@ -19,6 +20,7 @@ export function buildExtractedObservation(input: ExtractedObservationInput): Ext
         : null,
     verificationStatus: status,
     confirmedAt: confirmed ? new Date().toISOString() : null,
+    ...(input.provenance !== undefined ? { provenance: input.provenance } : {}),
   };
 }
 
@@ -53,5 +55,46 @@ export function applyObservationConfirmation(
         : existing.rawReferenceRange,
     verificationStatus: patch.verificationStatus,
     confirmedAt: isConfirmed ? nowIso : null,
+    ...(existing.provenance !== undefined ? { provenance: existing.provenance } : {}),
   };
+}
+
+function sameText(a: string | null, b: string | null): boolean {
+  return (a ?? '').trim() === (b ?? '').trim();
+}
+
+/**
+ * Server-side rules for a user review action. A review may confirm values exactly as extracted,
+ * or correct them. It cannot silently change values while claiming plain confirmation, and it
+ * cannot confirm or correct an observation that has no value.
+ */
+export function assertValidConfirmationPatch(
+  existing: ExtractedObservation,
+  patch: ObservationConfirmationPatch,
+): void {
+  if (patch.verificationStatus === 'REJECTED') {
+    return;
+  }
+
+  const next = applyObservationConfirmation(existing, patch);
+  const hasValue =
+    next.rawValue !== null && (typeof next.rawValue === 'number' || next.rawValue.trim() !== '');
+  if (!hasValue) {
+    throw new BadRequestError('An observation without a value cannot be confirmed or corrected');
+  }
+
+  const changed =
+    !sameText(existing.rawTestName, next.rawTestName) ||
+    String(existing.rawValue ?? '') !== String(next.rawValue) ||
+    !sameText(existing.rawUnit, next.rawUnit) ||
+    !sameText(existing.rawReferenceRange, next.rawReferenceRange);
+
+  if (patch.verificationStatus === 'CONFIRMED' && changed) {
+    throw new BadRequestError(
+      'CONFIRMED cannot change extracted values; submit status CORRECTED with the corrected values',
+    );
+  }
+  if (patch.verificationStatus === 'CORRECTED' && !changed) {
+    throw new BadRequestError('CORRECTED requires at least one changed value; use CONFIRMED');
+  }
 }

@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { createConfirmedSession } from '../fixtures/session-helpers';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server/src/app.js';
 import { loadEnvConfig } from '../../server/src/config/env.js';
@@ -25,7 +26,6 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
             rawValue: 10.8,
             rawUnit: 'g/dL',
             rawReferenceRange: '12.0 - 16.0',
-            verificationStatus: 'UNVERIFIED',
           },
         ],
       });
@@ -177,19 +177,14 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
       geminiClient: mockGemini,
     });
 
-    const created = await request(app)
-      .post('/api/v1/reports/sessions')
-      .send({
-        observations: [
-          {
-            rawTestName: 'Hemoglobin',
-            rawValue: 14,
-            rawUnit: 'g/dL',
-            rawReferenceRange: '12.0 - 16.0',
-            verificationStatus: 'CONFIRMED',
-          },
-        ],
-      });
+    const created = await createConfirmedSession(app, [
+      {
+        rawTestName: 'Hemoglobin',
+        rawValue: 14,
+        rawUnit: 'g/dL',
+        rawReferenceRange: '12.0 - 16.0',
+      },
+    ]);
 
     const { sessionId, accessToken } = (
       created.body as { data: { sessionId: string; accessToken: string } }
@@ -319,26 +314,20 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
       geminiClient: mockGemini,
     });
 
-    const created = await request(app)
-      .post('/api/v1/reports/sessions')
-      .send({
-        observations: [
-          {
-            rawTestName: 'Hemoglobin',
-            rawValue: 10.5,
-            rawUnit: 'g/dL',
-            rawReferenceRange: '12.0 - 16.0',
-            verificationStatus: 'CONFIRMED',
-          },
-          {
-            rawTestName: 'HGB',
-            rawValue: 11.1,
-            rawUnit: 'g/dL',
-            rawReferenceRange: '12.0 - 16.0',
-            verificationStatus: 'CONFIRMED',
-          },
-        ],
-      });
+    const created = await createConfirmedSession(app, [
+      {
+        rawTestName: 'Hemoglobin',
+        rawValue: 10.5,
+        rawUnit: 'g/dL',
+        rawReferenceRange: '12.0 - 16.0',
+      },
+      {
+        rawTestName: 'HGB',
+        rawValue: 11.1,
+        rawUnit: 'g/dL',
+        rawReferenceRange: '12.0 - 16.0',
+      },
+    ]);
 
     const createdData = (
       created.body as {
@@ -510,19 +499,14 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
       geminiClient: mockGemini,
     });
 
-    const created = await request(app)
-      .post('/api/v1/reports/sessions')
-      .send({
-        observations: [
-          {
-            rawTestName: 'Hemoglobin',
-            rawValue: 10.5,
-            rawUnit: 'g/dL',
-            rawReferenceRange: '12.0 - 16.0',
-            verificationStatus: 'CONFIRMED',
-          },
-        ],
-      });
+    const created = await createConfirmedSession(app, [
+      {
+        rawTestName: 'Hemoglobin',
+        rawValue: 10.5,
+        rawUnit: 'g/dL',
+        rawReferenceRange: '12.0 - 16.0',
+      },
+    ]);
 
     const { sessionId, accessToken, observations } = (
       created.body as {
@@ -767,19 +751,14 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
     });
 
     const createSession = async () => {
-      const created = await request(app)
-        .post('/api/v1/reports/sessions')
-        .send({
-          observations: [
-            {
-              rawTestName: 'Hemoglobin',
-              rawValue: 10.1,
-              rawUnit: 'g/dL',
-              rawReferenceRange: '12.0 - 16.0',
-              verificationStatus: 'CONFIRMED',
-            },
-          ],
-        });
+      const created = await createConfirmedSession(app, [
+        {
+          rawTestName: 'Hemoglobin',
+          rawValue: 10.1,
+          rawUnit: 'g/dL',
+          rawReferenceRange: '12.0 - 16.0',
+        },
+      ]);
       const data = (
         created.body as {
           data: { sessionId: string; accessToken: string; observations: Array<{ id: string }> };

@@ -21,6 +21,7 @@ import {
   type KnowledgeService,
 } from './modules/knowledge/index.js';
 import { createNormalizationService } from './modules/normalization/index.js';
+import { createOcrService, createTesseractEngine, type OcrService } from './modules/ocr/index.js';
 import { createRagService } from './modules/rag/index.js';
 import { createApiRouter } from './routes/index.js';
 
@@ -29,6 +30,7 @@ export interface CreateAppOptions {
   knowledgeService?: KnowledgeService;
   geminiClient?: GeminiClient;
   sessionStore?: ReportSessionStore;
+  ocrService?: OcrService;
 }
 
 export function createApp(options: CreateAppOptions): Express {
@@ -53,6 +55,20 @@ export function createApp(options: CreateAppOptions): Express {
       ttlMs: env.SESSION_TTL_MS,
       cleanupIntervalMs: env.SESSION_CLEANUP_INTERVAL_MS,
     });
+  const ocrService =
+    options.ocrService ??
+    createOcrService({
+      engine: createTesseractEngine(),
+      enabled: env.OCR_ENABLED,
+      maxPages: env.OCR_MAX_PAGES,
+      timeoutMs: env.OCR_TIMEOUT_MS,
+      maxConcurrentJobs: env.OCR_MAX_CONCURRENT_JOBS,
+      maxRssMb: env.OCR_MAX_RSS_MB,
+    });
+  const uploadRateLimiter = createRateLimiter({
+    windowMs: env.UPLOAD_RATE_LIMIT_WINDOW_MS,
+    maxRequests: env.UPLOAD_RATE_LIMIT_MAX,
+  });
   const explanationRateLimiter = createRateLimiter({
     windowMs: env.AI_RATE_LIMIT_WINDOW_MS,
     maxRequests: env.AI_RATE_LIMIT_MAX,
@@ -94,6 +110,8 @@ export function createApp(options: CreateAppOptions): Express {
       analysisService,
       explanationService,
       explanationRateLimiter,
+      uploadRateLimiter,
+      ocrService,
     }),
   );
 

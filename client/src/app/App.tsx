@@ -74,6 +74,7 @@ export function App({ apiClient }: AppProps): ReactElement {
             observations={state.observations}
             normalized={state.normalized}
             warnings={state.uploadWarnings}
+            unmatchedLines={state.unmatchedLines}
             isBusy={state.isBusy}
             errorMessage={state.errorMessage}
             onConfirmOrEdit={workflow.confirmOrEditObservation}

@@ -95,7 +95,7 @@ API Prefix: `/api/v1`
 - **POST** `/api/v1/reports/sessions/upload-pdf`
 - **Body**: `multipart/form-data` with field `file` (PDF document, max `5 MB`, max `20` pages, `%PDF-` magic-byte verified)
 - **201 Created**: Extracts text via `unpdf` (in memory, no temp files), parses CBC rows (`UNVERIFIED`), normalizes concepts/units, and returns `{ sessionId, accessToken, createdAt, updatedAt, expiresAt, totalPages, skippedLinesCount, warnings, observations, normalized }`.
-- **400 Bad Request** (`BAD_REQUEST`): Missing file, non-PDF file, corrupted/encrypted PDF, exceeds `20` pages, or scanned PDF without selectable text.
+- **400 Bad Request** (`BAD_REQUEST`): Missing file, non-PDF file, corrupted/encrypted PDF, exceeds `20` pages, or PDF with no readable text after OCR. Scanned PDFs over `5` pages return 400; OCR timeout returns 504 (`OCR_TIMEOUT`); a busy OCR pool returns 503; uploads are rate limited (429). Rows are always `UNVERIFIED`; only the confirm endpoint can set `CONFIRMED`/`CORRECTED`.
 - **413 Payload Too Large** (`PAYLOAD_TOO_LARGE`): File exceeds `5 MB`.
 
 ### 5b. Parse Pasted CBC Report Text

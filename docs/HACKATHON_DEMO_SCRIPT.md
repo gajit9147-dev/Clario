@@ -83,7 +83,7 @@ Open `http://localhost:5173`. Use only [`docs/demo/synthetic-cbc-demo-report.pdf
 
 ## 6. Limitations (~20s)
 
-- **CBC Scope & Digital PDFs Only:** Supports 9 canonical CBC concepts (`HGB`, `RBC`, `WBC`, `PLT`, `HCT`, `MCV`, `MCH`, `MCHC`, `RDW`) and text-based digital PDFs (max `5 MB`, `20` pages; no OCR for scanned images).
+- **CBC Scope & Digital PDFs Only:** Supports 9 canonical CBC concepts (`HGB`, `RBC`, `WBC`, `PLT`, `HCT`, `MCV`, `MCH`, `MCHC`, `RDW`) and text-based digital PDFs (max `5 MB`, `20` pages) and best-effort local OCR for scanned PDFs (max `5` pages; OCR rows are always UNVERIFIED).
 - **Educational Only:** Bundled knowledge files await clinician approval (`PENDING_REVIEW`) before grounded AI mode activates in production; fallback explanations preserve all deterministic analysis safely.
 - **Process-Local State:** `ReportSessionStore` and `ExplanationJobCache` operate within a single server process.
 

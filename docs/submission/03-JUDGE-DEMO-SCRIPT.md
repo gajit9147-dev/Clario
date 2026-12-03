@@ -79,4 +79,4 @@
 
 ## Step 10: Close with Limitations and Impact (~15s)
 
-- **Say:** _"To be transparent about current limitations: Clario currently supports digital-text CBC PDFs only (no OCR for scanned images), its bundled medical knowledge is `PENDING_REVIEW` awaiting clinician sign-off, and sessions are single-process in-memory (not horizontally scaled). Even with those boundaries, Clario demonstrates a practical pattern for safe consumer health AI: deterministic math first, human confirmation before analysis, and fail-closed AI guardrails."_
+- **Say:** _"To be transparent about current limitations: Clario currently supports digital-text CBC PDFs plus best-effort local OCR for scanned PDFs (5 pages max, always UNVERIFIED until you confirm), its bundled medical knowledge is `PENDING_REVIEW` awaiting clinician sign-off, and sessions are single-process in-memory (not horizontally scaled). Even with those boundaries, Clario demonstrates a practical pattern for safe consumer health AI: deterministic math first, human confirmation before analysis, and fail-closed AI guardrails."_

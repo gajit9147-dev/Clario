@@ -79,7 +79,7 @@ describe('STEP 1 API — PDF Upload, Text Parse, Manual Entry, Normalization & V
         normalized: [
           { canonicalConceptCode: 'HGB', verificationStatus: 'CORRECTED' },
           { canonicalConceptCode: 'PLT', verificationStatus: 'UNVERIFIED' },
-          { canonicalConceptCode: 'MCV', verificationStatus: 'CONFIRMED' },
+          { canonicalConceptCode: 'MCV', verificationStatus: 'UNVERIFIED' },
         ],
       },
     });

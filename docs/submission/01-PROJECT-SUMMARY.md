@@ -19,7 +19,7 @@ Patients who receive laboratory reportsâ€”such as a Complete Blood Count (CBC)â€
 
 Clario separates **deterministic laboratory math** and **human verification** from **AI-assisted plain-language explanation**:
 
-1. **Human-Verified Ingestion:** Users upload a digital-text CBC PDF (or enter values manually), inspect every extracted row alongside its original value, unit, and lab-supplied reference range, and explicitly confirm, edit, or exclude observations before analysis. Unverified observations are never silently treated as confirmed.
+1. **Human-Verified Ingestion:** Users upload a CBC PDF (digital, or scanned via best-effort local OCR) (or enter values manually), inspect every extracted row alongside its original value, unit, and lab-supplied reference range, and explicitly confirm, edit, or exclude observations before analysis. Unverified observations are never silently treated as confirmed.
 2. **Deterministic Comparison Only:** Backend logic compares confirmed observations strictly against the **lab-supplied** reference range (`BELOW_RANGE`, `WITHIN_RANGE`, `ABOVE_RANGE`, or `NOT_ASSESSED` when unverified or missing a reference range). Clario never invents or substitutes clinical reference ranges.
 3. **Knowledge-Gated Explanations & Safe Fallback:** Plain-language explanations and neutral doctor questions are generated only from allowlisted, de-identified observation fields and bundled CBC knowledge. Because all bundled `knowledge/` entries currently carry `review.status = "PENDING_REVIEW"`, Clario triggers its safe fallback (`FALLBACK_UNVERIFIED_KNOWLEDGE` / `Pending Review (Safe Fallback)`) rather than presenting unreviewed knowledge as clinician-approved.
 

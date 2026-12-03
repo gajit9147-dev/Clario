@@ -43,7 +43,7 @@ routes/ ──▶ controllers/ ──▶ modules/ ──▶ schemas/ & types/ & 
 2. **`controllers/`**: Translates Express `Request`/`Response` into domain service calls and formats standard JSON envelopes.
 3. **`modules/`**: Express-agnostic domain services. **No module may import `express` (`Request`, `Response`, `NextFunction`).**
    - `ingestion/`: Future file upload & format validation.
-   - `extraction/`: Future PDF/OCR parsing.
+   - `extraction/`: PDF parsing; `ocr/` holds local tesseract.js OCR with limits.
    - `normalization/`: Future unit & test-name normalization.
    - `analysis/`: Future deterministic comparison against the **patient's own laboratory reference ranges**. Must remain strictly isolated from `ai/` and `rag/`.
    - `knowledge/`: Medical Knowledge Engine. Loads, validates, and deterministically retrieves reviewed medical concepts, aliases, chunks, and sources from `knowledge/`.

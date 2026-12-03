@@ -23,6 +23,14 @@
 - **Rate Limiting & Trusted Proxies**: `POST /api/v1/reports/sessions/:sessionId/explanations` enforces a sliding-window rate limit (`AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MS`) keyed by resolved client IP (`req.ip`). `TRUST_PROXY` defaults to `false` (ignoring `X-Forwarded-For` when no proxy is configured) and must be set explicitly (e.g., `TRUST_PROXY=1` behind a single trusted reverse proxy, or a preset/IP/CIDR list) without blindly enabling global proxy trust (`true` is rejected).
 - **Input Validation & Payload Limits**: Zod `.strict()` schemas validate all request inputs; Express JSON body parser enforces a `100kb` limit.
 
+## 3a. Confirmation Integrity, OCR and Upload Limits
+
+- **Server-enforced verification:** Rows created by upload, OCR, text parse or manual entry are always `UNVERIFIED`. Create and manual-entry schemas reject any `verificationStatus` (400). Only the confirm endpoint can set `CONFIRMED` (values unchanged) or `CORRECTED` (value must change). Regression tests: `tests/security/confirmation-forgery.test.ts`.
+- **OCR is local** (`tesseract.js`, bundled English data, no external OCR service). Limits: max 5 pages, hard 30s deadline, concurrency cap (503 when busy), RSS memory guard, workers terminated on success, error and timeout. OCR output is never auto-confirmed and never auto-corrects ambiguous characters.
+- **Upload rate limit:** `UPLOAD_RATE_LIMIT_MAX` per `UPLOAD_RATE_LIMIT_WINDOW_MS` on `upload-pdf` and `parse-text` routes (429).
+- **PDF parsing limits (inspected):** 5 MB upload cap, `%PDF-` check, 20-page cap, in-memory only. Residual risk: the `unpdf` text parse runs on the main thread and is not hard-timeboxed; run behind a reverse proxy with request timeouts.
+- **Remaining limits:** single-process in-memory sessions, rate limits are per-process, no clinician review, knowledge stays `PENDING_REVIEW`.
+
 ## 4. Secret Management
 
 - Local environment variables belong in `.env` (git-ignored via `.gitignore`).

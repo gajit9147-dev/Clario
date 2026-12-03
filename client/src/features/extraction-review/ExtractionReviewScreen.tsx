@@ -6,6 +6,7 @@ import type {
   ExtractedObservation,
   NormalizedObservation,
   ObservationDraftInput,
+  UnmatchedLine,
   VerificationStatus,
 } from '../../types/api';
 import { validateManualObservationRows } from '../../utils/validation';
@@ -14,6 +15,7 @@ export interface ExtractionReviewScreenProps {
   readonly observations: readonly ExtractedObservation[];
   readonly normalized: readonly NormalizedObservation[];
   readonly warnings: readonly string[];
+  readonly unmatchedLines?: readonly UnmatchedLine[];
   readonly isBusy: boolean;
   readonly errorMessage: string | null;
   readonly onConfirmOrEdit: (
@@ -30,10 +32,22 @@ export interface ExtractionReviewScreenProps {
   readonly onProceedToAnalysis: () => Promise<void>;
 }
 
+function unmatchedReasonLabel(reason: UnmatchedLine['reason']): string {
+  switch (reason) {
+    case 'LOW_OCR_CONFIDENCE':
+      return 'unreadable scan text';
+    case 'AMBIGUOUS_CHARACTERS':
+      return 'letters mixed into a number, not corrected';
+    case 'NOT_RECOGNIZED':
+      return 'not a recognized CBC test';
+  }
+}
+
 export function ExtractionReviewScreen({
   observations,
   normalized,
   warnings,
+  unmatchedLines = [],
   isBusy,
   errorMessage,
   onConfirmOrEdit,
@@ -93,6 +107,27 @@ export function ExtractionReviewScreen({
           <ul className="list-disc pl-4">
             {warnings.map((w) => (
               <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </AlertBanner>
+      )}
+
+      {unmatchedLines.length > 0 && (
+        <AlertBanner variant="warning" title="Lines Needing Your Attention">
+          <p className="mb-2">
+            These lines might contain results but were <strong>not</strong> turned into rows. Clario
+            does not guess unclear text or digits. Check your original report and use{' '}
+            <strong>Add Missing CBC Row</strong> for anything relevant.
+          </p>
+          <ul className="list-disc space-y-1 pl-4" aria-label="Lines not converted to rows">
+            {unmatchedLines.map((line, index) => (
+              <li key={`${String(index)}-${line.text}`}>
+                <span className="font-mono text-xs">{line.text}</span>
+                <span className="ml-2 text-xs">
+                  ({unmatchedReasonLabel(line.reason)}
+                  {line.page !== null ? `, page ${String(line.page)}` : ''})
+                </span>
+              </li>
             ))}
           </ul>
         </AlertBanner>

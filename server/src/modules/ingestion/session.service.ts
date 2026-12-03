@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {
   applyObservationConfirmation,
+  assertValidConfirmationPatch,
   buildExtractedObservation,
   type ExtractedObservation,
   type ExtractedObservationInput,
@@ -157,7 +158,9 @@ export function createInMemoryReportSessionStore(
         createdAt: nowIso,
         updatedAt: nowIso,
         expiresAt,
-        observations: observationInputs.map((item) => buildExtractedObservation(item)),
+        observations: observationInputs.map((item) =>
+          buildExtractedObservation({ ...item, verificationStatus: 'UNVERIFIED' }),
+        ),
       };
 
       records.set(session.sessionId, { session, expiresAtMs });
@@ -179,7 +182,10 @@ export function createInMemoryReportSessionStore(
         throw new BadRequestError('Maximum of 30 observations per report session exceeded');
       }
 
-      const added = buildExtractedObservation(observationInput);
+      const added = buildExtractedObservation({
+        ...observationInput,
+        verificationStatus: 'UNVERIFIED',
+      });
       const updatedSession: ReportSession = {
         ...existing,
         updatedAt: new Date(nowFn()).toISOString(),
@@ -211,6 +217,7 @@ export function createInMemoryReportSessionStore(
       }
 
       const updatedObservations = [...existing.observations];
+      assertValidConfirmationPatch(target, patch);
       updatedObservations[index] = applyObservationConfirmation(target, patch);
 
       const updatedSession: ReportSession = {

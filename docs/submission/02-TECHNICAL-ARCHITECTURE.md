@@ -48,7 +48,7 @@ Clario is a TypeScript full-stack web application split into:
 
 - Implemented in `server/src/modules/extraction/pdf-extractor.ts` and `multer.memoryStorage()`:
   - **Upload validation:** Enforces `%PDF-` magic header, maximum file size of `5 MB` (`MAX_PDF_BYTES = 5 * 1024 * 1024`), and maximum page count of `20` (`MAX_PDF_PAGES = 20`).
-  - **Text extraction:** Uses `unpdf` to extract and reconstruct digital text lines in memory (no disk writes, no OCR for scanned/image-only PDFs).
+  - **Text extraction:** Uses `unpdf` to extract and reconstruct digital text lines in memory (no disk writes). Image-only PDFs fall back to local `tesseract.js` OCR (max 5 pages, 30s deadline, concurrency and RSS guards, workers terminated); OCR rows are always `UNVERIFIED`.
   - **Normalization:** Maps extracted lines into the 9 supported CBC concepts (`HGB`, `RBC`, `WBC`, `PLT`, `HCT`, `MCV`, `MCH`, `MCHC`, `RDW`), preserving original extracted value, unit, and lab-supplied reference range, and capping sessions at `30` observations. Uncertain extractions remain unverified until the user explicitly confirms or edits them.
 
 ## 4. Deterministic Analysis

@@ -6,10 +6,12 @@ import {
   type ExplanationService,
 } from '../modules/ai/index.js';
 import type { AnalysisService } from '../modules/analysis/index.js';
+import type { OcrService } from '../modules/ocr/index.js';
 import {
-  extractTextFromPdfBuffer,
+  inspectAndExtractPdf,
   parseCbcReportLines,
   parseCbcReportText,
+  parseCbcSourceLines,
   type ExtractedObservationInput,
   type ObservationConfirmationPatch,
 } from '../modules/extraction/index.js';
@@ -60,6 +62,7 @@ export function createReportsController(deps: {
   normalizationService: NormalizationService;
   analysisService: AnalysisService;
   explanationService: ExplanationService;
+  ocrService: OcrService;
   explanationJobCache?: ExplanationJobCache;
 }) {
   const jobCache = deps.explanationJobCache ?? createProcessLocalExplanationJobCache();
@@ -83,16 +86,69 @@ export function createReportsController(deps: {
           throw new BadRequestError('PDF file is required in multipart field "file"');
         }
 
-        const pdfResult = await extractTextFromPdfBuffer(uploadedFile.buffer);
-        const parsed = parseCbcReportLines(pdfResult.lines, deps.normalizationService);
+        const outcome = await inspectAndExtractPdf(uploadedFile.buffer);
+        let parsed: ReturnType<typeof parseCbcReportLines>;
+        let totalPages: number;
+        let extractionMethod: 'TEXT_LAYER' | 'OCR';
+        let ocrSummary: { pagesProcessed: number; averageConfidence: number } | undefined;
+
+        if (outcome.kind === 'TEXT_LAYER') {
+          extractionMethod = 'TEXT_LAYER';
+          totalPages = outcome.result.totalPages;
+          parsed = parseCbcReportLines(
+            outcome.result.lines,
+            deps.normalizationService,
+            'PDF_TEXT',
+            outcome.result.linePages,
+          );
+        } else if (outcome.kind === 'SCANNED') {
+          const ocr = await deps.ocrService.recognizePdf(
+            new Uint8Array(uploadedFile.buffer),
+            outcome.totalPages,
+          );
+          extractionMethod = 'OCR';
+          totalPages = outcome.totalPages;
+          ocrSummary = {
+            pagesProcessed: ocr.pagesProcessed,
+            averageConfidence: Math.round(ocr.averageConfidence),
+          };
+          parsed = parseCbcSourceLines(
+            ocr.lines.map((line) => ({
+              text: line.text,
+              page: line.page,
+              source: 'OCR' as const,
+              confidence: line.confidence,
+              minWordConfidence: line.minWordConfidence,
+            })),
+            deps.normalizationService,
+          );
+          if (ocr.lines.length === 0) {
+            throw new BadRequestError(
+              'No readable text was found in this scanned PDF; please enter CBC values manually',
+            );
+          }
+        } else {
+          throw new BadRequestError('PDF contains no extractable text');
+        }
+
         const session = deps.sessionStore.createSession(parsed.observations);
         const normalized = deps.normalizationService.normalizeObservations(session.observations);
+        const warnings =
+          extractionMethod === 'OCR'
+            ? [
+                'This report was read with OCR from a scanned image. OCR can misread digits, units and ranges. Every value is unverified: compare each row with your original report before confirming.',
+                ...parsed.warnings,
+              ]
+            : parsed.warnings;
 
         sendSuccess(res, 201, {
           ...session,
-          totalPages: pdfResult.totalPages,
+          totalPages,
+          extractionMethod,
+          ...(ocrSummary !== undefined ? { ocr: ocrSummary } : {}),
           skippedLinesCount: parsed.skippedLinesCount,
-          warnings: parsed.warnings,
+          warnings,
+          unmatchedLines: parsed.unmatchedLines,
           normalized,
         });
       } catch (err) {
@@ -111,6 +167,7 @@ export function createReportsController(deps: {
         ...session,
         skippedLinesCount: parsed.skippedLinesCount,
         warnings: parsed.warnings,
+        unmatchedLines: parsed.unmatchedLines,
         normalized,
       });
     },
@@ -151,7 +208,7 @@ export function createReportsController(deps: {
 
         const updated = deps.sessionStore.addObservation(sessionId, token, {
           ...observationInput,
-          verificationStatus: observationInput.verificationStatus ?? 'CONFIRMED',
+          provenance: { source: 'MANUAL', confidence: null, page: null, reviewFlags: [] },
         });
         jobCache.invalidate(sessionId);
         const normalized = deps.normalizationService.normalizeObservations(updated.observations);

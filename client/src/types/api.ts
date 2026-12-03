@@ -16,6 +16,28 @@ export const comparisonStatusSchema = z.enum([
 ]);
 export type ComparisonStatus = z.infer<typeof comparisonStatusSchema>;
 
+export const observationProvenanceSchema = z.object({
+  source: z.enum(['MANUAL', 'TEXT_PASTE', 'PDF_TEXT', 'OCR']),
+  confidence: z.number().nullable(),
+  page: z.number().nullable(),
+  reviewFlags: z.array(
+    z.enum([
+      'LOW_OCR_CONFIDENCE',
+      'AMBIGUOUS_CHARACTERS',
+      'MISSING_UNIT',
+      'MISSING_REFERENCE_RANGE',
+    ]),
+  ),
+});
+export type ObservationProvenance = z.infer<typeof observationProvenanceSchema>;
+
+export const unmatchedLineSchema = z.object({
+  text: z.string(),
+  page: z.number().nullable(),
+  reason: z.enum(['NOT_RECOGNIZED', 'LOW_OCR_CONFIDENCE', 'AMBIGUOUS_CHARACTERS']),
+});
+export type UnmatchedLine = z.infer<typeof unmatchedLineSchema>;
+
 export const extractedObservationSchema = z.object({
   id: z.string(),
   rawTestName: z.string(),
@@ -24,6 +46,7 @@ export const extractedObservationSchema = z.object({
   rawReferenceRange: z.string().nullable(),
   verificationStatus: verificationStatusSchema,
   confirmedAt: z.string().nullable(),
+  provenance: observationProvenanceSchema.optional(),
 });
 export type ExtractedObservation = z.infer<typeof extractedObservationSchema>;
 
@@ -118,6 +141,8 @@ export const uploadPdfSessionDataSchema = createSessionDataSchema.extend({
   totalPages: z.number(),
   skippedLinesCount: z.number(),
   warnings: z.array(z.string()),
+  extractionMethod: z.enum(['TEXT_LAYER', 'OCR']).optional(),
+  unmatchedLines: z.array(unmatchedLineSchema).default([]),
 });
 export type UploadPdfSessionData = z.infer<typeof uploadPdfSessionDataSchema>;
 

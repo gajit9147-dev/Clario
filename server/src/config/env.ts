@@ -123,6 +123,13 @@ const envSchema = z.object({
   AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
   UPLOAD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
   UPLOAD_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  SESSION_CREATE_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(30),
+  SESSION_CREATE_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(3600000)
+    .default(60000),
   OCR_ENABLED: z
     .enum(['true', 'false'])
     .default('true')

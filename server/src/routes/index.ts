@@ -19,6 +19,7 @@ export function createApiRouter(deps: {
   explanationService: ExplanationService;
   explanationRateLimiter: RequestHandler;
   uploadRateLimiter: RequestHandler;
+  sessionCreateRateLimiter: RequestHandler;
   ocrService: OcrService;
 }): Router {
   const router = Router();
@@ -34,6 +35,7 @@ export function createApiRouter(deps: {
       explanationService: deps.explanationService,
       explanationRateLimiter: deps.explanationRateLimiter,
       uploadRateLimiter: deps.uploadRateLimiter,
+      sessionCreateRateLimiter: deps.sessionCreateRateLimiter,
       ocrService: deps.ocrService,
     }),
   );

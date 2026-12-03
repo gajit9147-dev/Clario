@@ -12,6 +12,8 @@ import {
   buildGroundedUserPrompt,
 } from './prompts/cbc-explanation.prompt.js';
 
+const MAX_CONCURRENT_EXPLANATIONS = 3;
+
 export interface ExplanationService {
   explainAnalysisResult(analysis: AnalysisResult): Promise<GroundedExplanation>;
   explainAnalysisResults(
@@ -92,10 +94,22 @@ export function createExplanationService(deps: {
     async explainAnalysisResults(
       results: readonly AnalysisResult[],
     ): Promise<readonly GroundedExplanation[]> {
-      const explanations: GroundedExplanation[] = [];
-      for (const result of results) {
-        explanations.push(await explainAnalysisResult(result));
+      // Bounded concurrency keeps a 30-row report from taking 30 sequential provider round trips
+      // while still capping simultaneous Gemini calls. Output order always matches input order.
+      const explanations = new Array<GroundedExplanation>(results.length);
+      let nextIndex = 0;
+      async function worker(): Promise<void> {
+        while (nextIndex < results.length) {
+          const index = nextIndex;
+          nextIndex += 1;
+          const analysis = results[index];
+          if (analysis !== undefined) {
+            explanations[index] = await explainAnalysisResult(analysis);
+          }
+        }
       }
+      const workerCount = Math.min(MAX_CONCURRENT_EXPLANATIONS, results.length);
+      await Promise.all(Array.from({ length: workerCount }, () => worker()));
       return explanations;
     },
   };

@@ -23,6 +23,7 @@ export function createReportsRouter(deps: {
   explanationService: ExplanationService;
   explanationRateLimiter: RequestHandler;
   uploadRateLimiter: RequestHandler;
+  sessionCreateRateLimiter: RequestHandler;
   ocrService: OcrService;
 }): Router {
   const router = Router();
@@ -36,6 +37,7 @@ export function createReportsRouter(deps: {
 
   router.post(
     '/sessions',
+    deps.sessionCreateRateLimiter,
     validateRequest({ body: createReportSessionBodySchema }),
     controller.createSession,
   );

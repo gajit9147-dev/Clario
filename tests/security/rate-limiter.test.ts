@@ -1,6 +1,6 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRateLimiter } from '../../server/src/middleware/rateLimiter.js';
+import { createRateLimiter, normalizeClientKey } from '../../server/src/middleware/rateLimiter.js';
 import { AppError } from '../../server/src/utils/errors.js';
 
 afterEach(() => {
@@ -12,9 +12,9 @@ function invokeLimiter(
   limiter: ReturnType<typeof createRateLimiter>,
   ip: string,
 ): { error: unknown; setHeader: ReturnType<typeof vi.fn> } {
-  const next = vi.fn<NextFunction>();
+  const next = vi.fn();
   const setHeader = vi.fn();
-  limiter({ ip } as Request, { setHeader } as unknown as Response, next);
+  limiter({ ip } as unknown as Request, { setHeader } as unknown as Response, next);
   return { error: next.mock.calls[0]?.[0], setHeader };
 }
 
@@ -60,5 +60,32 @@ describe('rate limiter client-capacity protection', () => {
     expect(() =>
       createRateLimiter({ windowMs: 1_000, maxRequests: 1, maxTrackedClients: 0 }),
     ).toThrow(/positive safe integer/);
+  });
+});
+
+describe('rate limiter client key normalization', () => {
+  it('buckets IPv6 clients by /64 so rotating host addresses cannot dodge the limit', () => {
+    const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 2, maxTrackedClients: 5 });
+    expect(invokeLimiter(limiter, '2001:db8:1:2::1').error).toBeUndefined();
+    expect(invokeLimiter(limiter, '2001:db8:1:2:aaaa:bbbb:cccc:dddd').error).toBeUndefined();
+    const third = invokeLimiter(limiter, '2001:0db8:0001:0002:ffff::9');
+    expect((third.error as AppError).statusCode).toBe(429);
+    // A different /64 is a different client.
+    expect(invokeLimiter(limiter, '2001:db8:1:3::1').error).toBeUndefined();
+  });
+
+  it('cannot fill the client table from one IPv6 /64', () => {
+    const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 100, maxTrackedClients: 2 });
+    for (let i = 1; i <= 50; i += 1) {
+      expect(invokeLimiter(limiter, `2001:db8:9:9::${i.toString(16)}`).error).toBeUndefined();
+    }
+    expect(invokeLimiter(limiter, '192.0.2.1').error).toBeUndefined();
+  });
+
+  it('treats IPv4-mapped IPv6 addresses as their IPv4 address', () => {
+    expect(normalizeClientKey('::ffff:192.0.2.7')).toBe('192.0.2.7');
+    expect(normalizeClientKey('192.0.2.7')).toBe('192.0.2.7');
+    expect(normalizeClientKey(undefined)).toBe('unknown');
+    expect(normalizeClientKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
   });
 });

@@ -5,7 +5,7 @@
 set -euo pipefail
 
 : "${DOMAIN:?Set DOMAIN (e.g. clario.example.com or <droplet-ip>.sslip.io)}"
-: "${EMAIL:?Set EMAIL for Let's Encrypt expiry notices}"
+: "${EMAIL:?Set EMAIL for certificate expiry notices}"
 REPO_URL="${REPO_URL:-https://github.com/gajit9147-dev/Clario.git}"
 REF="${REF:-main}"
 APP_DIR=/opt/clario

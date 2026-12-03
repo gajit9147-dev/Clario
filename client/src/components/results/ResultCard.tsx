@@ -42,6 +42,9 @@ export function ResultCard({
             Verification status:{' '}
             <span className="font-semibold">{analysis.verificationStatus}</span>
           </p>
+          {analysis.valueSourceLabel !== undefined && (
+            <p className="mt-0.5 text-xs text-[#3C5247]">{analysis.valueSourceLabel}</p>
+          )}
         </div>
         <StatusBadge status={analysis.comparisonStatus} />
       </div>
@@ -67,6 +70,14 @@ export function ResultCard({
 
         {explanation !== undefined ? (
           <>
+            {explanation.interpretationNotice !== undefined && (
+              <p
+                className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-950"
+                role="note"
+              >
+                {explanation.interpretationNotice}
+              </p>
+            )}
             <div>
               <h4 className="font-[var(--font-heading)] text-xs font-bold tracking-wide text-[#236B4D] uppercase">
                 Plain-Language Explanation
@@ -79,6 +90,12 @@ export function ResultCard({
                 </p>
               )}
             </div>
+
+            {explanation.professionalReviewNotice !== undefined && (
+              <p className="text-xs font-semibold text-[#17251F]">
+                {explanation.professionalReviewNotice}
+              </p>
+            )}
 
             {explanation.limitations.length > 0 && (
               <div>

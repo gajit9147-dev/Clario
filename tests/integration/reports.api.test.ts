@@ -323,7 +323,7 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
       },
       {
         rawTestName: 'HGB',
-        rawValue: 11.1,
+        rawValue: 10.5,
         rawUnit: 'g/dL',
         rawReferenceRange: '12.0 - 16.0',
       },
@@ -389,7 +389,7 @@ describe('Report Session, Confirmation, Analysis & Explanation API Integration',
         `/api/v1/reports/sessions/${createdData.sessionId}/observations/${String(obs1Id)}/confirm`,
       )
       .set('x-session-token', createdData.accessToken)
-      .send({ rawValue: 10.9, verificationStatus: 'CORRECTED' });
+      .send({ rawUnit: 'gm/dL', verificationStatus: 'CORRECTED' });
 
     const res4 = await request(app)
       .post(`/api/v1/reports/sessions/${createdData.sessionId}/explanations`)

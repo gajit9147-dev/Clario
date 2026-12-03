@@ -66,6 +66,22 @@ export function ObservationReviewRow({
               {observation.verificationStatus}
             </span>
           </div>
+          {!isVerified && observation.verificationStatus !== 'REJECTED' && (
+            <p className="text-xs font-semibold text-amber-900" role="note">
+              {observation.provenance?.source === 'MANUAL' ||
+              observation.provenance?.source === 'TEXT_PASTE'
+                ? 'Entered by you. Not used for comparison until you confirm it.'
+                : 'Extracted automatically and UNVERIFIED. Not used for comparison until you confirm it against your report.'}
+            </p>
+          )}
+          {isVerified && (
+            <p className="text-xs text-[#3C5247]">
+              {observation.provenance?.source === 'MANUAL' ||
+              observation.provenance?.source === 'TEXT_PASTE'
+                ? 'Entered by you (not checked against a lab report).'
+                : 'Extracted from your report, confirmed by you.'}
+            </p>
+          )}
           {observation.provenance?.source === 'OCR' && (
             <p className="text-xs text-[#3C5247]">
               Read by OCR

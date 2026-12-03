@@ -5,6 +5,7 @@ import type {
   AnalysisResult,
   ComparisonStatus,
   ParsedRangeBounds,
+  ValueSourceKind,
 } from './analysis.types.js';
 import { parseReferenceRange, parseStrictFiniteNumber } from './range-parser.js';
 
@@ -20,6 +21,37 @@ function resolveObservationId(input: AnalysisObservationInput): string | undefin
   }
   const trimmed = candidate.trim();
   return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function describeValueSource(input: AnalysisObservationInput): {
+  valueSource: ValueSourceKind;
+  valueSourceLabel: string;
+} {
+  switch (input.provenance?.source) {
+    case 'MANUAL':
+    case 'TEXT_PASTE':
+      return {
+        valueSource: 'USER_ENTERED',
+        valueSourceLabel: 'Entered by you. Clario has not checked it against a laboratory report.',
+      };
+    case 'PDF_TEXT':
+      return {
+        valueSource: 'PDF_TEXT_EXTRACTED',
+        valueSourceLabel:
+          'Extracted automatically from your PDF. Only trusted after you confirmed it against your report.',
+      };
+    case 'OCR':
+      return {
+        valueSource: 'OCR_EXTRACTED',
+        valueSourceLabel:
+          'Read from a scanned image by OCR, which can misread digits. Only trusted after you confirmed it against your report.',
+      };
+    default:
+      return {
+        valueSource: 'UNKNOWN',
+        valueSourceLabel: 'The origin of this value is not recorded.',
+      };
+  }
 }
 
 function buildNotAssessedResult(
@@ -47,6 +79,7 @@ function buildNotAssessedResult(
     comparisonStatus: 'NOT_ASSESSED',
     assessmentReason: reason,
     verificationStatus: input.verificationStatus,
+    ...describeValueSource(input),
   };
 }
 
@@ -84,6 +117,62 @@ function evaluateAgainstBounds(
   };
 }
 
+function observationSignature(result: AnalysisResult): string {
+  return [
+    String(result.parsedNumericValue),
+    result.normalizedUnit ?? '',
+    (result.originalReferenceRangeText ?? '').replace(/\s+/g, '').toLowerCase(),
+  ].join('|');
+}
+
+/**
+ * When the same CBC test appears more than once with different value, unit or range, Clario cannot
+ * know which entry is right. Every conflicting assessed entry becomes NOT_ASSESSED instead of
+ * silently picking one.
+ */
+function flagConflictingDuplicates(
+  inputs: readonly AnalysisObservationInput[],
+  results: readonly AnalysisResult[],
+): readonly AnalysisResult[] {
+  const signaturesByConcept = new Map<string, Set<string>>();
+  results.forEach((result, index) => {
+    const input = inputs[index];
+    if (
+      input === undefined ||
+      result.canonicalConceptCode === null ||
+      result.comparisonStatus === 'NOT_ASSESSED'
+    ) {
+      return;
+    }
+    const set = signaturesByConcept.get(result.canonicalConceptCode) ?? new Set<string>();
+    set.add(observationSignature(result));
+    signaturesByConcept.set(result.canonicalConceptCode, set);
+  });
+
+  return results.map((result, index) => {
+    const input = inputs[index];
+    if (
+      input === undefined ||
+      result.canonicalConceptCode === null ||
+      result.comparisonStatus === 'NOT_ASSESSED' ||
+      (signaturesByConcept.get(result.canonicalConceptCode)?.size ?? 0) < 2
+    ) {
+      return result;
+    }
+    return buildNotAssessedResult(
+      input,
+      'This test appears more than once with different values, units or ranges. Clario cannot tell which entry is correct, so it did not compare any of them. Please keep only the correct row',
+      {
+        canonicalConceptCode: result.canonicalConceptCode,
+        medicalName: result.medicalName,
+        parsedNumericValue: result.parsedNumericValue,
+        normalizedUnit: result.normalizedUnit,
+        parsedRangeBounds: result.parsedRangeBounds,
+      },
+    );
+  });
+}
+
 export function createAnalysisService(normalizationService: NormalizationService): AnalysisService {
   function analyzeObservation(input: AnalysisObservationInput): AnalysisResult {
     const conceptMatch = normalizationService.resolveConcept(input.rawTestName);
@@ -114,6 +203,14 @@ export function createAnalysisService(normalizationService: NormalizationService
       );
     }
 
+    if (parsedValue < 0) {
+      return buildNotAssessedResult(
+        input,
+        'Observed value is negative, which a CBC measurement cannot be. Please check it against your report',
+        { canonicalConceptCode: canonicalCode, medicalName },
+      );
+    }
+
     const unitResult = normalizationService.normalizeUnitForConcept(
       input.rawUnit,
       conceptMatch.concept,
@@ -136,6 +233,22 @@ export function createAnalysisService(normalizationService: NormalizationService
       return buildNotAssessedResult(
         input,
         `Unit "${unitResult.resolved.canonicalUnit}" is incompatible with CBC concept "${canonicalCode ?? ''}"`,
+        {
+          canonicalConceptCode: canonicalCode,
+          medicalName,
+          parsedNumericValue: parsedValue,
+          normalizedUnit: unitResult.resolved.canonicalUnit,
+        },
+      );
+    }
+
+    const impossibleFraction =
+      (unitResult.resolved.canonicalUnit === '%' && parsedValue > 100) ||
+      (unitResult.resolved.canonicalUnit === 'L/L' && parsedValue > 1);
+    if (impossibleFraction) {
+      return buildNotAssessedResult(
+        input,
+        `Observed value (${String(parsedValue)} ${unitResult.resolved.canonicalUnit}) is not a possible fraction. Please check the value and unit against your report`,
         {
           canonicalConceptCode: canonicalCode,
           medicalName,
@@ -201,6 +314,9 @@ export function createAnalysisService(normalizationService: NormalizationService
     }
 
     const evaluation = evaluateAgainstBounds(comparableValue, rangeOutcome.bounds);
+    if (comparableValue !== parsedValue) {
+      evaluation.reason = `${evaluation.reason}. Your value of ${String(parsedValue)} ${unitResult.resolved.canonicalUnit} was converted to ${String(comparableValue)} to match the unit of the supplied range, using a fixed unit conversion`;
+    }
     const observationId = resolveObservationId(input);
     return {
       ...(observationId !== undefined ? { observationId } : {}),
@@ -215,13 +331,15 @@ export function createAnalysisService(normalizationService: NormalizationService
       comparisonStatus: evaluation.status,
       assessmentReason: evaluation.reason,
       verificationStatus: input.verificationStatus,
+      ...describeValueSource(input),
     };
   }
 
   return {
     analyzeObservation,
     analyzeObservations(inputs: readonly AnalysisObservationInput[]): readonly AnalysisResult[] {
-      return inputs.map((item) => analyzeObservation(item));
+      const results = inputs.map((item) => analyzeObservation(item));
+      return flagConflictingDuplicates(inputs, results);
     },
   };
 }

@@ -141,6 +141,8 @@ const sampleHgbBelowAnalysis: AnalysisResult = {
   comparisonStatus: 'BELOW_RANGE',
   assessmentReason: 'Value (10.5) is below the inclusive lower bound (12)',
   verificationStatus: 'CONFIRMED',
+  valueSource: 'USER_ENTERED',
+  valueSourceLabel: 'Entered by you.',
 };
 
 describe('RAG Retrieval Engine', () => {

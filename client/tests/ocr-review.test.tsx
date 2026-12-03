@@ -45,6 +45,6 @@ describe('OCR review display', () => {
     expect(screen.getByText(/Low OCR confidence/)).toBeTruthy();
     expect(screen.getByText('Hemoglobin: 1O.6 g/dL')).toBeTruthy();
     expect(screen.getByText(/letters mixed into a number, not corrected/)).toBeTruthy();
-    expect(screen.getAllByText('UNVERIFIED').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Not checked yet').length).toBeGreaterThan(0);
   });
 });

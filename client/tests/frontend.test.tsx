@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { makeMockClient } from './mock-client';
@@ -228,7 +228,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     await waitFor(() => {
       expect(screen.getByText(/CBC Report Summary/i)).toBeTruthy();
     });
-    expect(screen.getByText('Below Range')).toBeTruthy();
+    expect(screen.getAllByText('Below Range').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Not Assessed').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/What could influence this Hemoglobin result\?/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /MedlinePlus — CBC/i })).toBeTruthy();
@@ -324,7 +324,7 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
       expect(screen.getByText(/Review Extracted CBC Values/i)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Confirm$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm .+ value$/i }));
     await waitFor(() => {
       expect(confirmSpy).toHaveBeenCalledTimes(1);
     });
@@ -704,10 +704,10 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Add Missing CBC Row/i }));
-    fireEvent.change(screen.getByLabelText(/New test name/i), { target: { value: 'MCV' } });
-    fireEvent.change(screen.getByLabelText(/New value/i), { target: { value: '91' } });
-    fireEvent.change(screen.getByLabelText(/New unit/i), { target: { value: 'fL' } });
-    fireEvent.change(screen.getByLabelText(/New reference range/i), {
+    fireEvent.change(screen.getByLabelText(/^Test Name/i), { target: { value: 'MCV' } });
+    fireEvent.change(screen.getByLabelText(/^Value/i), { target: { value: '91' } });
+    fireEvent.change(screen.getByLabelText(/^Unit/i), { target: { value: 'fL' } });
+    fireEvent.change(screen.getByLabelText(/^Reference Range/i), {
       target: { value: '80 - 100' },
     });
 
@@ -717,10 +717,10 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
       expect(screen.getByText(/Temporary error saving manual row/i)).toBeTruthy();
     });
     expect(screen.getByText(/Add Missing CBC Observation/i)).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(/New test name/i).value).toBe('MCV');
-    expect(screen.getByLabelText<HTMLInputElement>(/New value/i).value).toBe('91');
-    expect(screen.getByLabelText<HTMLInputElement>(/New unit/i).value).toBe('fL');
-    expect(screen.getByLabelText<HTMLInputElement>(/New reference range/i).value).toBe('80 - 100');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Test Name/i).value).toBe('MCV');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Value/i).value).toBe('91');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Unit/i).value).toBe('fL');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Reference Range/i).value).toBe('80 - 100');
 
     // Second submit succeeds -> form closes and new row renders
     fireEvent.click(screen.getByRole('button', { name: /Add Observation/i }));
@@ -778,11 +778,17 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
       expect(screen.getByText(/Review Extracted CBC Values/i)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
-    fireEvent.change(screen.getByLabelText(/Edit test name/i), {
-      target: { value: 'Hemoglobin Corrected' },
-    });
-    fireEvent.change(screen.getByLabelText(/Edit result value/i), { target: { value: '12.4' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Edit .+ value$/i }));
+    fireEvent.change(
+      within(screen.getByRole('form', { name: /^Edit / })).getByLabelText(/^Test Name/i),
+      {
+        target: { value: 'Hemoglobin Corrected' },
+      },
+    );
+    fireEvent.change(
+      within(screen.getByRole('form', { name: /^Edit / })).getByLabelText(/^Value/i),
+      { target: { value: '12.4' } },
+    );
 
     // First save fails -> form remains OPEN with edited values preserved
     fireEvent.click(screen.getByRole('button', { name: /Save Correction/i }));
@@ -790,10 +796,16 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
       expect(screen.getByText(/Backend validation rejected update/i)).toBeTruthy();
     });
     expect(screen.getByRole('button', { name: /Save Correction/i })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(/Edit test name/i).value).toBe(
-      'Hemoglobin Corrected',
-    );
-    expect(screen.getByLabelText<HTMLInputElement>(/Edit result value/i).value).toBe('12.4');
+    expect(
+      within(screen.getByRole('form', { name: /^Edit / })).getByLabelText<HTMLInputElement>(
+        /^Test Name/i,
+      ).value,
+    ).toBe('Hemoglobin Corrected');
+    expect(
+      within(screen.getByRole('form', { name: /^Edit / })).getByLabelText<HTMLInputElement>(
+        /^Value/i,
+      ).value,
+    ).toBe('12.4');
 
     // Second save succeeds -> edit form closes and corrected label renders
     fireEvent.click(screen.getByRole('button', { name: /Save Correction/i }));
@@ -903,15 +915,22 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
       expect(screen.getByText(/Review Extracted CBC Values/i)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
-    fireEvent.change(screen.getByLabelText(/Edit result value/i), { target: { value: '12.9' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Edit .+ value$/i }));
+    fireEvent.change(
+      within(screen.getByRole('form', { name: /^Edit / })).getByLabelText(/^Value/i),
+      { target: { value: '12.9' } },
+    );
     fireEvent.click(screen.getByRole('button', { name: /Save Correction/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/session has expired or was already deleted/i)).toBeTruthy();
     });
     expect(screen.getByRole('button', { name: /Save Correction/i })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(/Edit result value/i).value).toBe('12.9');
+    expect(
+      within(screen.getByRole('form', { name: /^Edit / })).getByLabelText<HTMLInputElement>(
+        /^Value/i,
+      ).value,
+    ).toBe('12.9');
   });
 });
 

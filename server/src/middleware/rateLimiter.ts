@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { AppError } from '../utils/errors.js';
+import { AppError, ServiceUnavailableError } from '../utils/errors.js';
 
 export interface RateLimiterOptions {
   readonly windowMs: number;
@@ -13,12 +13,16 @@ export function createRateLimiter(options: RateLimiterOptions) {
   const hitsByClient = new Map<string, number[]>();
   const maxTrackedClients = options.maxTrackedClients ?? DEFAULT_MAX_TRACKED_CLIENTS;
 
+  if (!Number.isSafeInteger(maxTrackedClients) || maxTrackedClients < 1) {
+    throw new RangeError('maxTrackedClients must be a positive safe integer');
+  }
+
   function pruneExpiredClients(windowStart: number): void {
     for (const [key, timestamps] of hitsByClient.entries()) {
       const active = timestamps.filter((ts) => ts > windowStart);
       if (active.length === 0) {
         hitsByClient.delete(key);
-      } else {
+      } else if (active.length !== timestamps.length) {
         hitsByClient.set(key, active);
       }
     }
@@ -28,9 +32,17 @@ export function createRateLimiter(options: RateLimiterOptions) {
     const clientKey = req.ip ?? 'unknown';
     const now = Date.now();
     const windowStart = now - options.windowMs;
+    const knownClient = hitsByClient.has(clientKey);
 
-    if (hitsByClient.size > maxTrackedClients) {
+    // Only scan the bounded map when a new key arrives and capacity is reached.
+    // If every slot still has live traffic, fail closed instead of growing memory.
+    if (!knownClient && hitsByClient.size >= maxTrackedClients) {
       pruneExpiredClients(windowStart);
+      if (hitsByClient.size >= maxTrackedClients) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil(options.windowMs / 1000))));
+        next(new ServiceUnavailableError('Rate limiter is at client capacity; please retry shortly'));
+        return;
+      }
     }
 
     const recentHits = (hitsByClient.get(clientKey) ?? []).filter((ts) => ts > windowStart);

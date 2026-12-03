@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
+import { makeMockClient } from './mock-client';
 import {
   ApiClientError,
   createClarioApiClient,
@@ -19,199 +20,6 @@ import type { AnalysisResult, GroundedExplanation } from '../src/types/api';
 afterEach(() => {
   cleanup();
 });
-
-function makeMockClient(overrides: Partial<ClarioApiClient> = {}): ClarioApiClient {
-  return {
-    createManualSession: vi.fn().mockResolvedValue({
-      sessionId: '11111111-1111-4111-8111-111111111111',
-      accessToken: 'tok-secret-in-memory',
-      createdAt: '2026-12-02T12:00:00.000Z',
-      updatedAt: '2026-12-02T12:00:00.000Z',
-      expiresAt: '2026-12-02T12:30:00.000Z',
-      observations: [
-        {
-          id: '22222222-2222-4222-8222-222222222222',
-          rawTestName: 'Hemoglobin',
-          rawValue: '11.2',
-          rawUnit: 'g/dL',
-          rawReferenceRange: '12.0 - 16.0',
-          verificationStatus: 'CONFIRMED',
-          confirmedAt: '2026-12-02T12:00:00.000Z',
-        },
-      ],
-      normalized: [],
-    }),
-    uploadPdfReport: vi.fn().mockResolvedValue({
-      sessionId: '11111111-1111-4111-8111-111111111111',
-      accessToken: 'tok-secret-in-memory',
-      createdAt: '2026-12-02T12:00:00.000Z',
-      updatedAt: '2026-12-02T12:00:00.000Z',
-      expiresAt: '2026-12-02T12:30:00.000Z',
-      totalPages: 1,
-      skippedLinesCount: 1,
-      warnings: [],
-      observations: [
-        {
-          id: '22222222-2222-4222-8222-222222222222',
-          rawTestName: 'Hemoglobin',
-          rawValue: '11.2',
-          rawUnit: 'g/dL',
-          rawReferenceRange: '12.0 - 16.0',
-          verificationStatus: 'UNVERIFIED',
-          confirmedAt: null,
-        },
-      ],
-      normalized: [
-        {
-          observationId: '22222222-2222-4222-8222-222222222222',
-          rawTestName: 'Hemoglobin',
-          canonicalConceptCode: 'HGB',
-          medicalName: 'Hemoglobin',
-          originalUnit: 'g/dL',
-          normalizedUnit: 'g/dL',
-          unitDimension: 'MASS_CONCENTRATION',
-          isUnitSupportedForConcept: true,
-          normalizationStatus: 'MATCHED',
-          verificationStatus: 'UNVERIFIED',
-        },
-      ],
-    }),
-    addManualObservation: vi.fn(),
-    confirmObservation: vi.fn().mockResolvedValue({
-      sessionId: '11111111-1111-4111-8111-111111111111',
-      createdAt: '2026-12-02T12:00:00.000Z',
-      updatedAt: '2026-12-02T12:01:00.000Z',
-      expiresAt: '2026-12-02T12:30:00.000Z',
-      observations: [
-        {
-          id: '22222222-2222-4222-8222-222222222222',
-          rawTestName: 'Hemoglobin',
-          rawValue: '11.2',
-          rawUnit: 'g/dL',
-          rawReferenceRange: '12.0 - 16.0',
-          verificationStatus: 'CONFIRMED',
-          confirmedAt: '2026-12-02T12:01:00.000Z',
-        },
-      ],
-      normalized: [],
-    }),
-    runAnalysis: vi.fn().mockResolvedValue({
-      sessionId: '11111111-1111-4111-8111-111111111111',
-      results: [
-        {
-          observationId: 'obs-hgb-1',
-          canonicalConceptCode: 'HGB',
-          medicalName: 'Hemoglobin',
-          originalValue: '11.2',
-          originalUnit: 'g/dL',
-          parsedNumericValue: 11.2,
-          normalizedUnit: 'g/dL',
-          originalReferenceRangeText: '12.0 - 16.0',
-          parsedRangeBounds: null,
-          comparisonStatus: 'BELOW_RANGE',
-          assessmentReason: 'Value (11.2) is below the inclusive lower bound (12)',
-          verificationStatus: 'CONFIRMED',
-        },
-        {
-          observationId: 'obs-mcv-1',
-          canonicalConceptCode: 'MCV',
-          medicalName: 'Mean Corpuscular Volume',
-          originalValue: '88',
-          originalUnit: null,
-          parsedNumericValue: 88,
-          normalizedUnit: null,
-          originalReferenceRangeText: null,
-          parsedRangeBounds: null,
-          comparisonStatus: 'NOT_ASSESSED',
-          assessmentReason: 'Result unit is missing',
-          verificationStatus: 'CONFIRMED',
-        },
-      ],
-    }),
-    generateExplanations: vi.fn().mockResolvedValue({
-      sessionId: '11111111-1111-4111-8111-111111111111',
-      analysisResults: [
-        {
-          observationId: 'obs-hgb-1',
-          canonicalConceptCode: 'HGB',
-          medicalName: 'Hemoglobin',
-          originalValue: '11.2',
-          originalUnit: 'g/dL',
-          parsedNumericValue: 11.2,
-          normalizedUnit: 'g/dL',
-          originalReferenceRangeText: '12.0 - 16.0',
-          parsedRangeBounds: null,
-          comparisonStatus: 'BELOW_RANGE',
-          assessmentReason: 'Value (11.2) is below the inclusive lower bound (12)',
-          verificationStatus: 'CONFIRMED',
-        },
-        {
-          observationId: 'obs-mcv-1',
-          canonicalConceptCode: 'MCV',
-          medicalName: 'Mean Corpuscular Volume',
-          originalValue: '88',
-          originalUnit: null,
-          parsedNumericValue: 88,
-          normalizedUnit: null,
-          originalReferenceRangeText: null,
-          parsedRangeBounds: null,
-          comparisonStatus: 'NOT_ASSESSED',
-          assessmentReason: 'Result unit is missing',
-          verificationStatus: 'CONFIRMED',
-        },
-      ],
-      explanations: [
-        {
-          observationId: 'obs-hgb-1',
-          conceptCode: 'HGB',
-          medicalName: 'Hemoglobin',
-          simpleExplanation: 'Hemoglobin carries oxygen in red blood cells.',
-          measurementMeaning: 'Measures hemoglobin concentration.',
-          comparisonStatus: 'BELOW_RANGE',
-          comparisonExplanation:
-            'Deterministic comparison status: BELOW_RANGE. Value (11.2) is below the inclusive lower bound (12).',
-          limitations: ['A single laboratory result cannot establish a diagnosis.'],
-          doctorQuestions: ['What could influence this Hemoglobin result?'],
-          chunkIds: ['chunk:cbc:HGB:overview'],
-          sourceIds: ['src:medlineplus:cbc'],
-          sources: [
-            {
-              id: 'src:medlineplus:cbc',
-              name: 'MedlinePlus — CBC',
-              url: 'https://medlineplus.gov/lab-tests/complete-blood-count-cbc/',
-              reviewStatus: 'APPROVED',
-            },
-          ],
-          groundingStatus: 'GROUNDED_APPROVED_KNOWLEDGE',
-          promptVersion: 'cbc-explanation-v1.1.0',
-        },
-        {
-          observationId: 'obs-mcv-1',
-          conceptCode: 'MCV',
-          medicalName: 'Mean Corpuscular Volume',
-          simpleExplanation:
-            'Reviewed and approved educational knowledge for this measurement is not currently available.',
-          measurementMeaning: 'Pending clinical review.',
-          comparisonStatus: 'NOT_ASSESSED',
-          comparisonExplanation:
-            'Deterministic comparison status: NOT_ASSESSED. Result unit is missing.',
-          limitations: ['A single laboratory result cannot establish a diagnosis.'],
-          doctorQuestions: ['What factors could influence this measurement?'],
-          chunkIds: [],
-          sourceIds: [],
-          sources: [],
-          groundingStatus: 'FALLBACK_UNVERIFIED_KNOWLEDGE',
-          promptVersion: 'cbc-explanation-v1.1.0',
-        },
-      ],
-    }),
-    deleteSession: vi.fn().mockResolvedValue({
-      deleted: true,
-      sessionId: '11111111-1111-4111-8111-111111111111',
-    }),
-    ...overrides,
-  };
-}
 
 describe('Frontend Validation Utilities', () => {
   it('validates PDF file type, emptiness, size limit, and %PDF- magic bytes', async () => {
@@ -629,9 +437,9 @@ describe('Clario Frontend Screens, Accessibility & Integration Flows', () => {
 
     // Clicking Start Over opens explicit confirmation; Cancel preserves active session
     fireEvent.click(screen.getByRole('button', { name: /Start Over/i }));
-    expect(screen.getByRole('dialog', { name: /Confirm starting over/i })).toBeTruthy();
+    expect(screen.getByRole('alertdialog', { name: /Confirm starting over/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
-    expect(screen.queryByRole('dialog', { name: /Confirm starting over/i })).toBeNull();
+    expect(screen.queryByRole('alertdialog', { name: /Confirm starting over/i })).toBeNull();
     expect(deleteSpy).not.toHaveBeenCalled();
 
     // Privacy panel deletion failure shows error and does NOT claim session deletion

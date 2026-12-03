@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm --workspace=server run typecheck && npm --workspace=client run typecheck",
+    "typecheck": "npm --workspace=server run typecheck && npm --workspace=client run typecheck && tsc --noEmit -p tests",
     "test": "vitest run",
     "qa:browser": "node qa/browser-qa.mjs"
   },

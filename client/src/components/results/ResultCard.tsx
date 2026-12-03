@@ -136,6 +136,7 @@ export function ResultCard({
                         className="inline-flex items-center gap-1 text-xs font-medium text-[#236B4D] underline underline-offset-2 hover:text-[#1B543C]"
                       >
                         <span>{src.name}</span>
+                        <span className="sr-only"> (opens in a new tab)</span>
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
                     </li>

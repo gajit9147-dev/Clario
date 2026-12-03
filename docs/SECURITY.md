@@ -27,8 +27,8 @@
 
 - **Server-enforced verification:** Rows created by upload, OCR, text parse or manual entry are always `UNVERIFIED`. Create and manual-entry schemas reject any `verificationStatus` (400). Only the confirm endpoint can set `CONFIRMED` (values unchanged) or `CORRECTED` (value must change). Regression tests: `tests/security/confirmation-forgery.test.ts`.
 - **OCR is local** (`tesseract.js`, bundled English data, no external OCR service). Limits: max 5 pages, hard 30s deadline, concurrency cap (503 when busy), RSS memory guard, workers terminated on success, error and timeout. OCR output is never auto-confirmed and never auto-corrects ambiguous characters.
-- **Upload rate limit:** `UPLOAD_RATE_LIMIT_MAX` per `UPLOAD_RATE_LIMIT_WINDOW_MS` on `upload-pdf` and `parse-text` routes (429).
-- **PDF parsing limits (inspected):** 5 MB upload cap, `%PDF-` check, 20-page cap, in-memory only. Residual risk: the `unpdf` text parse runs on the main thread and is not hard-timeboxed; run behind a reverse proxy with request timeouts.
+- **Upload rate limit:** `UPLOAD_RATE_LIMIT_MAX` per `UPLOAD_RATE_LIMIT_WINDOW_MS` on `upload-pdf` and `parse-text` routes (429). Session creation (`POST /reports/sessions`) has its own limiter, `SESSION_CREATE_RATE_LIMIT_MAX` per `SESSION_CREATE_RATE_LIMIT_WINDOW_MS`, so one client cannot fill the 500-session cap.
+- **PDF parsing limits:** 5 MB upload cap, `%PDF-` check, 20-page cap, in-memory only. Digital PDF text extraction runs in a worker thread (`pdf-extract.worker.js`) with a 10 s wall-clock budget (504 `PDF_TIMEOUT`, worker terminated), a 256 MB worker heap cap and at most 2 parallel extractions (503 when busy), so a hostile PDF cannot stall the API event loop. Tests: `tests/security/hardening.test.ts`. Residual risk: the PDF.js parser itself is third-party code; keep dependencies updated.
 - **Remaining limits:** single-process in-memory sessions, rate limits are per-process, no clinician review, knowledge stays `PENDING_REVIEW`.
 
 ## 4. Secret Management

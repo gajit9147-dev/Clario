@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'RATE_LIMITED'
   | 'OCR_TIMEOUT'
+  | 'PDF_TIMEOUT'
   | 'SERVICE_UNAVAILABLE'
   | 'AI_UNAVAILABLE'
   | 'AI_TIMEOUT'

@@ -147,6 +147,7 @@ export function ExtractionReviewScreen({
         </AlertBanner>
       )}
 
+      <h2 className="sr-only">Extracted values to review</h2>
       <div className="space-y-3">
         {observations.map((obs) => (
           <ObservationReviewRow

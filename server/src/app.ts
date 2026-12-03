@@ -69,6 +69,10 @@ export function createApp(options: CreateAppOptions): Express {
     windowMs: env.UPLOAD_RATE_LIMIT_WINDOW_MS,
     maxRequests: env.UPLOAD_RATE_LIMIT_MAX,
   });
+  const sessionCreateRateLimiter = createRateLimiter({
+    windowMs: env.SESSION_CREATE_RATE_LIMIT_WINDOW_MS,
+    maxRequests: env.SESSION_CREATE_RATE_LIMIT_MAX,
+  });
   const explanationRateLimiter = createRateLimiter({
     windowMs: env.AI_RATE_LIMIT_WINDOW_MS,
     maxRequests: env.AI_RATE_LIMIT_MAX,
@@ -111,6 +115,7 @@ export function createApp(options: CreateAppOptions): Express {
       explanationService,
       explanationRateLimiter,
       uploadRateLimiter,
+      sessionCreateRateLimiter,
       ocrService,
     }),
   );

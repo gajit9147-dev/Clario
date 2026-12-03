@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { createConfirmedSession } from '../fixtures/session-helpers';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server/src/app.js';
 import { loadEnvConfig } from '../../server/src/config/env.js';
@@ -247,7 +248,6 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
         rawValue: 13.5,
         rawUnit: 'g/dL',
         rawReferenceRange: '12 - 16',
-        verificationStatus: 'CONFIRMED',
       },
     ]);
 
@@ -284,19 +284,14 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
     const env = loadEnvConfig({ NODE_ENV: 'test', PORT: '4000' });
     const app = createApp({ env, sessionStore });
 
-    const createdRes = await request(app)
-      .post('/api/v1/reports/sessions')
-      .send({
-        observations: [
-          {
-            rawTestName: 'Hemoglobin',
-            rawValue: 13,
-            rawUnit: 'g/dL',
-            rawReferenceRange: '12 - 16',
-            verificationStatus: 'CONFIRMED',
-          },
-        ],
-      });
+    const createdRes = await createConfirmedSession(app, [
+      {
+        rawTestName: 'Hemoglobin',
+        rawValue: 13,
+        rawUnit: 'g/dL',
+        rawReferenceRange: '12 - 16',
+      },
+    ]);
     expect(createdRes.status).toBe(201);
     const { sessionId, accessToken, observations } = (
       createdRes.body as {
@@ -356,19 +351,14 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
     ).toBe(404);
 
     // Expired session cannot be accessed
-    const secondRes = await request(app)
-      .post('/api/v1/reports/sessions')
-      .send({
-        observations: [
-          {
-            rawTestName: 'WBC',
-            rawValue: 6.2,
-            rawUnit: '10^9/L',
-            rawReferenceRange: '4 - 11',
-            verificationStatus: 'CONFIRMED',
-          },
-        ],
-      });
+    const secondRes = await createConfirmedSession(app, [
+      {
+        rawTestName: 'WBC',
+        rawValue: 6.2,
+        rawUnit: '10^9/L',
+        rawReferenceRange: '4 - 11',
+      },
+    ]);
     const secondData = (secondRes.body as { data: { sessionId: string; accessToken: string } })
       .data;
     currentNow += 15000;
@@ -483,7 +473,6 @@ describe('P0 Privacy — Session TTL, Automatic Cleanup, Explicit Deletion, Allo
           rawValue: 13.5,
           rawUnit: 'g/dL',
           rawReferenceRange: '12 - 16',
-          verificationStatus: 'CONFIRMED',
         },
       ],
     };

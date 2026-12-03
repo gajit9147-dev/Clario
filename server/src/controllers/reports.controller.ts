@@ -151,7 +151,7 @@ export function createReportsController(deps: {
 
         const updated = deps.sessionStore.addObservation(sessionId, token, {
           ...observationInput,
-          verificationStatus: observationInput.verificationStatus ?? 'CONFIRMED',
+          provenance: { source: 'MANUAL', confidence: null, page: null, reviewFlags: [] },
         });
         jobCache.invalidate(sessionId);
         const normalized = deps.normalizationService.normalizeObservations(updated.observations);

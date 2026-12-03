@@ -12,7 +12,6 @@ export const extractedObservationInputSchema = z
     rawValue: rawValueSchema,
     rawUnit: z.string().trim().max(40).nullable().optional(),
     rawReferenceRange: z.string().trim().max(80).nullable().optional(),
-    verificationStatus: z.enum(['UNVERIFIED', 'CONFIRMED', 'CORRECTED', 'REJECTED']).optional(),
   })
   .strict();
 

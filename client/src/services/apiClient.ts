@@ -165,33 +165,45 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
     }
   }
 
-  function mapDraftObservation(
-    item: ObservationDraftInput,
-    verificationStatus?: VerificationStatus,
-  ) {
+  function mapDraftObservation(item: ObservationDraftInput) {
     return {
       rawTestName: item.rawTestName.trim(),
       rawValue: item.rawValue.trim(),
       rawUnit: item.rawUnit.trim().length > 0 ? item.rawUnit.trim() : null,
       rawReferenceRange:
         item.rawReferenceRange.trim().length > 0 ? item.rawReferenceRange.trim() : null,
-      ...(verificationStatus !== undefined ? { verificationStatus } : {}),
     };
   }
 
-  return {
-    createManualSession(observations) {
-      return requestValidated(
+  const api: ClarioApiClient = {
+    async createManualSession(observations) {
+      // The server always creates observations as UNVERIFIED. The user has already reviewed these
+      // entries on the manual confirmation screen, so each one is confirmed through the explicit
+      // confirmation endpoint.
+      const created = await requestValidated(
         '/reports/sessions',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            observations: observations.map((item) => mapDraftObservation(item, 'CONFIRMED')),
+            observations: observations.map((item) => mapDraftObservation(item)),
           }),
         },
         createSessionDataSchema,
       );
+      const credentials: SessionCredentials = {
+        sessionId: created.sessionId,
+        accessToken: created.accessToken,
+        expiresAt: created.expiresAt,
+      };
+      let latest: CreateSessionData = created;
+      for (const observation of created.observations) {
+        const updated = await api.confirmObservation(credentials, observation.id, {
+          verificationStatus: 'CONFIRMED',
+        });
+        latest = { ...latest, ...updated, accessToken: created.accessToken };
+      }
+      return latest;
     },
 
     uploadPdfReport(file) {
@@ -208,8 +220,8 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
       );
     },
 
-    addManualObservation(credentials, observation) {
-      return requestValidated(
+    async addManualObservation(credentials, observation) {
+      const added = await requestValidated(
         `/reports/sessions/${encodeURIComponent(credentials.sessionId)}/observations`,
         {
           method: 'POST',
@@ -217,10 +229,19 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
             'Content-Type': 'application/json',
             'x-session-token': credentials.accessToken,
           },
-          body: JSON.stringify(mapDraftObservation(observation, 'CONFIRMED')),
+          body: JSON.stringify(mapDraftObservation(observation)),
         },
         updatedSessionDataSchema,
       );
+      const knownIds = new Set(
+        // Newly added row is the last observation returned by the server.
+        added.observations.slice(0, -1).map((item) => item.id),
+      );
+      const newRow = added.observations.find((item) => !knownIds.has(item.id));
+      if (newRow === undefined) {
+        return added;
+      }
+      return api.confirmObservation(credentials, newRow.id, { verificationStatus: 'CONFIRMED' });
     },
 
     confirmObservation(credentials, observationId, patch) {
@@ -278,4 +299,5 @@ export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiCl
       );
     },
   };
+  return api;
 }

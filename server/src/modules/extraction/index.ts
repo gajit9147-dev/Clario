@@ -1,10 +1,17 @@
 export { parseCbcReportLines, parseCbcReportText, type CbcParseResult } from './cbc-parser.js';
-export { applyObservationConfirmation, buildExtractedObservation } from './extraction.service.js';
+export {
+  applyObservationConfirmation,
+  assertValidConfirmationPatch,
+  buildExtractedObservation,
+} from './extraction.service.js';
 export {
   isObservationVerified,
   type ExtractedObservation,
   type ExtractedObservationInput,
   type ObservationConfirmationPatch,
+  type ObservationProvenance,
+  type ObservationReviewFlag,
+  type ObservationSource,
   type VerificationStatus,
 } from './extraction.types.js';
 export {

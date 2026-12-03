@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import request from 'supertest';
+import { createConfirmedSession } from '../fixtures/session-helpers';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server/src/app.js';
 import { loadEnvConfig } from '../../server/src/config/env.js';
@@ -61,19 +62,14 @@ describe('QA Audit — Session Expiry, Cleanup, Token Isolation & Concurrency', 
     const app = createApp({ env });
 
     const createCalls = Array.from({ length: 10 }, (_, idx) =>
-      request(app)
-        .post('/api/v1/reports/sessions')
-        .send({
-          observations: [
-            {
-              rawTestName: 'Hemoglobin',
-              rawValue: 12 + idx * 0.2,
-              rawUnit: 'g/dL',
-              rawReferenceRange: '12.0 - 16.0',
-              verificationStatus: 'CONFIRMED',
-            },
-          ],
-        }),
+      createConfirmedSession(app, [
+        {
+          rawTestName: 'Hemoglobin',
+          rawValue: 12 + idx * 0.2,
+          rawUnit: 'g/dL',
+          rawReferenceRange: '12.0 - 16.0',
+        },
+      ]),
     );
 
     const createdResponses = await Promise.all(createCalls);

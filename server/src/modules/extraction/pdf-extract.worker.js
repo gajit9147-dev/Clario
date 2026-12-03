@@ -1,5 +1,5 @@
 // Runs in a worker thread so a hostile or pathological PDF can never block the API event loop.
-// The parent enforces the wall-clock timeout and memory limit and terminates this thread if needed.
+// The parent enforces a wall-clock timeout; V8's old-generation heap is capped separately.
 import { parentPort, workerData } from 'node:worker_threads';
 import { extractTextItems, getDocumentProxy, inspectPages } from 'unpdf';
 

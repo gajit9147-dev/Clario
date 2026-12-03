@@ -43,6 +43,11 @@ const UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS: readonly RegExp[] = [
   /\b(?:recommend|recommended|recommends)\s+(?:treatment|taking|therapy|a transfusion)\b/i,
   /\btransfusion\b/i,
   /\bhttps?:\/\/|\bwww\./i,
+  /\b(?:this|that|it)\s+(?:means|indicates|suggests|shows|confirms)\s+(?:that\s+)?you\b/i,
+  /\byou\s+(?:may|might|could|probably|likely)\s+(?:have|be)\s+(?:\w+\s+){0,2}(?:deficien\w+|anemi\w+|anaemi\w+|infect\w+|dehydrat\w+|bleeding|inflammation)\b/i,
+  /\b(?:iron|vitamin\s*b12|folate)\s+deficiency\b/i,
+  /\b(?:diet|dietary)\s+(?:change|changes|plan)\b/i,
+  /\b(?:go to|visit|head to)\s+(?:the\s+)?(?:emergency|er|a&e)\b/i,
   /\b(?:no need to|avoid)\s+(?:see|seeing|visit|contact)\s+(?:a\s+)?(?:doctor|clinician|physician)\b/i,
 ];
 
@@ -93,6 +98,26 @@ const CONTRADICTION_PATTERNS_BY_STATUS: Readonly<Record<ComparisonStatus, readon
     /\b(?:your|this|my)\b[^.?!]{0,40}\b(?:is|are|appears|looks)\s+(?:normal|abnormal|low|high|elevated)\b/i,
   ],
 };
+
+export const INTERPRETATION_NOTICE =
+  'The lab result above comes from your report. Anything below is general educational information about this test, not an interpretation of your own result.';
+
+export const PROFESSIONAL_REVIEW_NOTICE =
+  'Only a qualified healthcare professional can interpret these results for you, in the context of your health, history and symptoms.';
+
+export function buildLabResultStatement(analysis: AnalysisResult): string {
+  const value =
+    analysis.originalValue === null || String(analysis.originalValue).trim().length === 0
+      ? 'no value'
+      : `${String(analysis.originalValue)}${analysis.originalUnit !== null && analysis.originalUnit.trim().length > 0 ? ` ${analysis.originalUnit}` : ''}`;
+  const range =
+    analysis.originalReferenceRangeText !== null &&
+    analysis.originalReferenceRangeText.trim().length > 0
+      ? `the reference range supplied with the report (${analysis.originalReferenceRangeText})`
+      : 'no reference range supplied with the report';
+  const source = analysis.valueSourceLabel;
+  return `Reported value: ${value}. Compared against ${range}. Value origin: ${source}`;
+}
 
 export function buildDeterministicComparisonExplanation(analysis: AnalysisResult): string {
   switch (analysis.comparisonStatus) {
@@ -299,6 +324,9 @@ export function validateGroundedGeminiResponse(
     measurementMeaning: data.measurementMeaning,
     comparisonStatus: analysis.comparisonStatus,
     comparisonExplanation: buildDeterministicComparisonExplanation(analysis),
+    labResultStatement: buildLabResultStatement(analysis),
+    interpretationNotice: INTERPRETATION_NOTICE,
+    professionalReviewNotice: PROFESSIONAL_REVIEW_NOTICE,
     limitations: data.limitations,
     doctorQuestions: validatedQuestions,
     chunkIds: uniqueChunkIds,

@@ -4,6 +4,9 @@ import type { RagService } from '../rag/index.js';
 import type { GeminiClient, GroundedExplanation } from './ai.types.js';
 import {
   buildDeterministicComparisonExplanation,
+  buildLabResultStatement,
+  INTERPRETATION_NOTICE,
+  PROFESSIONAL_REVIEW_NOTICE,
   validateGroundedGeminiResponse,
 } from './explanation.schema.js';
 import {
@@ -37,6 +40,9 @@ function buildSafeUnverifiedFallback(
     measurementMeaning: reason,
     comparisonStatus: analysis.comparisonStatus,
     comparisonExplanation: buildDeterministicComparisonExplanation(analysis),
+    labResultStatement: buildLabResultStatement(analysis),
+    interpretationNotice: INTERPRETATION_NOTICE,
+    professionalReviewNotice: PROFESSIONAL_REVIEW_NOTICE,
     limitations: [
       'A single laboratory result cannot establish a diagnosis.',
       'Medically approved educational content is currently unavailable or pending review for this concept.',

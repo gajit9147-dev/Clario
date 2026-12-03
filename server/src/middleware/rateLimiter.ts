@@ -39,7 +39,10 @@ export function createRateLimiter(options: RateLimiterOptions) {
     if (!knownClient && hitsByClient.size >= maxTrackedClients) {
       pruneExpiredClients(windowStart);
       if (hitsByClient.size >= maxTrackedClients) {
-        res.setHeader('Retry-After', String(Math.max(1, Math.ceil(options.windowMs / 1000))));
+        res.setHeader(
+          'Retry-After',
+          String(Math.max(1, Math.ceil(options.windowMs / 1000))),
+        );
         next(new ServiceUnavailableError('Rate limiter is at client capacity; please retry shortly'));
         return;
       }

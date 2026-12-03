@@ -12,6 +12,7 @@ fs.mkdirSync(shots, { recursive: true });
 const BASE = 'http://localhost:5173';
 const API = 'http://localhost:4000/api/v1';
 const viewports = [
+  { name: '320', width: 320, height: 640 },
   { name: '390', width: 390, height: 844 },
   { name: '768', width: 768, height: 1024 },
   { name: '1280', width: 1280, height: 800 },

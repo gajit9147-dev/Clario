@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export interface BrandHeaderProps {
@@ -20,6 +20,21 @@ export function BrandHeader({
   onConfirmStartOver,
   onCancelStartOver,
 }: BrandHeaderProps): ReactElement {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const startOverRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  // The confirmation is an inline alert dialog: focus moves to the safe choice (Cancel) when it
+  // opens, Escape dismisses it, and focus returns to the Start Over button when it closes.
+  useEffect(() => {
+    if (startOverConfirmOpen) {
+      cancelRef.current?.focus();
+    } else if (wasOpen.current) {
+      startOverRef.current?.focus();
+    }
+    wasOpen.current = startOverConfirmOpen;
+  }, [startOverConfirmOpen]);
+
   return (
     <header className="border-b border-[#D7F0E2] bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
@@ -43,6 +58,7 @@ export function BrandHeader({
           )}
           {showBackHome && (
             <button
+              ref={startOverRef}
               type="button"
               disabled={isBusy}
               onClick={onRequestStartOver}
@@ -57,12 +73,24 @@ export function BrandHeader({
 
       {startOverConfirmOpen && (
         <div
-          role="dialog"
-          aria-label="Confirm starting over"
+          role="alertdialog"
+          aria-labelledby="start-over-title"
+          aria-describedby="start-over-description"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !isBusy) {
+              onCancelStartOver();
+            }
+          }}
           className="border-t border-amber-200 bg-amber-50 px-4 py-3 sm:px-6"
         >
           <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs font-medium text-amber-950 sm:text-sm">
+            <p
+              id="start-over-description"
+              className="text-xs font-medium text-amber-950 sm:text-sm"
+            >
+              <span id="start-over-title" className="sr-only">
+                Confirm starting over.{' '}
+              </span>
               You have an active temporary report session. Confirm to remove this session from
               application memory and start over.
             </p>
@@ -76,6 +104,7 @@ export function BrandHeader({
                 {isBusy ? 'Removing Session...' : 'Confirm & Remove Session'}
               </button>
               <button
+                ref={cancelRef}
                 type="button"
                 disabled={isBusy}
                 onClick={onCancelStartOver}

@@ -73,7 +73,8 @@ export function PdfDropzone({
             : 'Drag and drop your CBC PDF here, or click to browse'}
         </span>
         <span className="mt-1.5 text-xs text-[#3C5247]">
-          PDF files only (.pdf) up to 5 MB. Text-based digital PDFs are supported.
+          PDF files only (.pdf), up to 5 MB. Digital PDFs and scanned PDFs (up to 5 pages) are
+          supported.
         </span>
         <input
           id={inputId}

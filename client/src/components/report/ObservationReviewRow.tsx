@@ -165,7 +165,7 @@ export function ObservationReviewRow({
             <span className="mb-1 block text-xs font-medium text-[#3C5247]">Test Name</span>
             <input
               type="text"
-              aria-label="Edit test name"
+              aria-label={`Edit test name for ${observation.rawTestName}`}
               value={testName}
               onChange={(e) => {
                 setTestName(e.target.value);
@@ -177,7 +177,7 @@ export function ObservationReviewRow({
             <span className="mb-1 block text-xs font-medium text-[#3C5247]">Value</span>
             <input
               type="text"
-              aria-label="Edit result value"
+              aria-label={`Edit result value for ${observation.rawTestName}`}
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
@@ -189,7 +189,7 @@ export function ObservationReviewRow({
             <span className="mb-1 block text-xs font-medium text-[#3C5247]">Unit</span>
             <input
               type="text"
-              aria-label="Edit unit"
+              aria-label={`Edit unit for ${observation.rawTestName}`}
               value={unit}
               onChange={(e) => {
                 setUnit(e.target.value);
@@ -202,7 +202,7 @@ export function ObservationReviewRow({
             <span className="mb-1 block text-xs font-medium text-[#3C5247]">Reference Range</span>
             <input
               type="text"
-              aria-label="Edit reference range"
+              aria-label={`Edit reference range for ${observation.rawTestName}`}
               value={range}
               onChange={(e) => {
                 setRange(e.target.value);

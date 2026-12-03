@@ -99,7 +99,8 @@ describe('Session creation is rate limited', () => {
 
 describe('Explanation generation keeps order and falls back safely', () => {
   it('returns one explanation per result in input order without calling Gemini for unmapped tests', async () => {
-    const gemini: GeminiClient = { generateStructuredJson: vi.fn() };
+    const generate = vi.fn();
+    const gemini: GeminiClient = { generateStructuredJson: generate };
     const service = createExplanationService({
       ragService: createRagService(knowledge),
       geminiClient: gemini,
@@ -127,6 +128,6 @@ describe('Explanation generation keeps order and falls back safely', () => {
     expect(
       explanations.every((item) => item.groundingStatus === 'FALLBACK_UNVERIFIED_KNOWLEDGE'),
     ).toBe(true);
-    expect(gemini.generateStructuredJson).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
   });
 });

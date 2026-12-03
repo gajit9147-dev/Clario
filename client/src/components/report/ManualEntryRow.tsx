@@ -60,10 +60,13 @@ export function ManualEntryRow({
               onChange(index, { ...row, rawTestName: e.target.value });
             }}
             aria-invalid={errors?.rawTestName !== undefined}
-            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F] focus:border-[#236B4D] focus:bg-white focus:outline-none"
+            aria-describedby={
+              errors?.rawTestName !== undefined ? `${baseId}-name-error` : undefined
+            }
+            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F]"
           />
           {errors?.rawTestName !== undefined && (
-            <p className="mt-1 text-xs text-rose-700" role="alert">
+            <p id={`${baseId}-name-error`} className="mt-1 text-xs text-rose-700" role="alert">
               {errors.rawTestName}
             </p>
           )}
@@ -85,10 +88,11 @@ export function ManualEntryRow({
               onChange(index, { ...row, rawValue: e.target.value });
             }}
             aria-invalid={errors?.rawValue !== undefined}
-            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F] focus:border-[#236B4D] focus:bg-white focus:outline-none"
+            aria-describedby={errors?.rawValue !== undefined ? `${baseId}-value-error` : undefined}
+            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F]"
           />
           {errors?.rawValue !== undefined && (
-            <p className="mt-1 text-xs text-rose-700" role="alert">
+            <p id={`${baseId}-value-error`} className="mt-1 text-xs text-rose-700" role="alert">
               {errors.rawValue}
             </p>
           )}
@@ -110,10 +114,11 @@ export function ManualEntryRow({
               onChange(index, { ...row, rawUnit: e.target.value });
             }}
             aria-invalid={errors?.rawUnit !== undefined}
-            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F] focus:border-[#236B4D] focus:bg-white focus:outline-none"
+            aria-describedby={errors?.rawUnit !== undefined ? `${baseId}-unit-error` : undefined}
+            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F]"
           />
           {errors?.rawUnit !== undefined && (
-            <p className="mt-1 text-xs text-rose-700" role="alert">
+            <p id={`${baseId}-unit-error`} className="mt-1 text-xs text-rose-700" role="alert">
               {errors.rawUnit}
             </p>
           )}
@@ -135,10 +140,13 @@ export function ManualEntryRow({
               onChange(index, { ...row, rawReferenceRange: e.target.value });
             }}
             aria-invalid={errors?.rawReferenceRange !== undefined}
-            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F] focus:border-[#236B4D] focus:bg-white focus:outline-none"
+            aria-describedby={
+              errors?.rawReferenceRange !== undefined ? `${baseId}-range-error` : undefined
+            }
+            className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F]"
           />
           {errors?.rawReferenceRange !== undefined && (
-            <p className="mt-1 text-xs text-rose-700" role="alert">
+            <p id={`${baseId}-range-error`} className="mt-1 text-xs text-rose-700" role="alert">
               {errors.rawReferenceRange}
             </p>
           )}

@@ -110,7 +110,10 @@ export function ResultsDashboardScreen({
           The backend returned zero observations for this session.
         </AlertBanner>
       ) : (
-        <section aria-label="Individual CBC results" className="space-y-4">
+        <section aria-labelledby="cbc-results-heading" className="space-y-4">
+          <h2 id="cbc-results-heading" className="sr-only">
+            Individual CBC results
+          </h2>
           {matchedItems.map((item, idx) => (
             <ResultCard
               key={`${item.analysis.observationId}-${String(idx)}`}

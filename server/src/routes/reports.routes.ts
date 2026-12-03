@@ -6,6 +6,7 @@ import type { ExplanationService } from '../modules/ai/index.js';
 import type { AnalysisService } from '../modules/analysis/index.js';
 import type { ReportSessionStore } from '../modules/ingestion/index.js';
 import type { NormalizationService } from '../modules/normalization/index.js';
+import type { OcrService } from '../modules/ocr/index.js';
 import {
   addManualObservationBodySchema,
   confirmObservationBodySchema,
@@ -21,6 +22,8 @@ export function createReportsRouter(deps: {
   analysisService: AnalysisService;
   explanationService: ExplanationService;
   explanationRateLimiter: RequestHandler;
+  uploadRateLimiter: RequestHandler;
+  ocrService: OcrService;
 }): Router {
   const router = Router();
   const controller = createReportsController({
@@ -28,6 +31,7 @@ export function createReportsRouter(deps: {
     normalizationService: deps.normalizationService,
     analysisService: deps.analysisService,
     explanationService: deps.explanationService,
+    ocrService: deps.ocrService,
   });
 
   router.post(
@@ -36,12 +40,18 @@ export function createReportsRouter(deps: {
     controller.createSession,
   );
 
-  router.post('/sessions/upload-pdf', pdfUploadMiddleware, (req, res, next) => {
-    void controller.uploadPdfSession(req, res, next);
-  });
+  router.post(
+    '/sessions/upload-pdf',
+    deps.uploadRateLimiter,
+    pdfUploadMiddleware,
+    (req, res, next) => {
+      void controller.uploadPdfSession(req, res, next);
+    },
+  );
 
   router.post(
     '/sessions/parse-text',
+    deps.uploadRateLimiter,
     validateRequest({ body: parseTextReportBodySchema }),
     controller.parseTextSession,
   );

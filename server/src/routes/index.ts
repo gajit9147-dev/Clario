@@ -5,6 +5,7 @@ import type { AnalysisService } from '../modules/analysis/index.js';
 import type { ReportSessionStore } from '../modules/ingestion/index.js';
 import type { KnowledgeService } from '../modules/knowledge/index.js';
 import type { NormalizationService } from '../modules/normalization/index.js';
+import type { OcrService } from '../modules/ocr/index.js';
 import { createHealthRouter } from './health.routes.js';
 import { createKnowledgeRouter } from './knowledge.routes.js';
 import { createReportsRouter } from './reports.routes.js';
@@ -17,6 +18,8 @@ export function createApiRouter(deps: {
   analysisService: AnalysisService;
   explanationService: ExplanationService;
   explanationRateLimiter: RequestHandler;
+  uploadRateLimiter: RequestHandler;
+  ocrService: OcrService;
 }): Router {
   const router = Router();
 
@@ -30,6 +33,8 @@ export function createApiRouter(deps: {
       analysisService: deps.analysisService,
       explanationService: deps.explanationService,
       explanationRateLimiter: deps.explanationRateLimiter,
+      uploadRateLimiter: deps.uploadRateLimiter,
+      ocrService: deps.ocrService,
     }),
   );
 

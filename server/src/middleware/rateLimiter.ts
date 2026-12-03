@@ -13,6 +13,12 @@ export function createRateLimiter(options: RateLimiterOptions) {
   const hitsByClient = new Map<string, number[]>();
   const maxTrackedClients = options.maxTrackedClients ?? DEFAULT_MAX_TRACKED_CLIENTS;
 
+  if (!Number.isSafeInteger(options.windowMs) || options.windowMs < 1) {
+    throw new RangeError('windowMs must be a positive safe integer');
+  }
+  if (!Number.isSafeInteger(options.maxRequests) || options.maxRequests < 1) {
+    throw new RangeError('maxRequests must be a positive safe integer');
+  }
   if (!Number.isSafeInteger(maxTrackedClients) || maxTrackedClients < 1) {
     throw new RangeError('maxTrackedClients must be a positive safe integer');
   }

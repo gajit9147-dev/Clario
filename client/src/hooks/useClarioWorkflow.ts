@@ -7,6 +7,7 @@ import type {
   NormalizedObservation,
   ObservationDraftInput,
   SessionCredentials,
+  UnmatchedLine,
   VerificationStatus,
 } from '../types/api';
 
@@ -28,6 +29,7 @@ export interface ClarioWorkflowState {
   readonly observations: readonly ExtractedObservation[];
   readonly normalized: readonly NormalizedObservation[];
   readonly uploadWarnings: readonly string[];
+  readonly unmatchedLines: readonly UnmatchedLine[];
   readonly analysisResults: readonly AnalysisResult[];
   readonly analysisCompletedForSession: boolean;
   readonly explanations: readonly GroundedExplanation[];
@@ -45,6 +47,7 @@ const INITIAL_STATE: ClarioWorkflowState = {
   observations: [],
   normalized: [],
   uploadWarnings: [],
+  unmatchedLines: [],
   analysisResults: [],
   analysisCompletedForSession: false,
   explanations: [],
@@ -241,6 +244,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
           observations: created.observations,
           normalized: created.normalized,
           uploadWarnings: created.warnings,
+          unmatchedLines: created.unmatchedLines,
           analysisResults: [],
           analysisCompletedForSession: false,
           explanations: [],

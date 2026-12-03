@@ -66,6 +66,28 @@ export function ObservationReviewRow({
               {observation.verificationStatus}
             </span>
           </div>
+          {observation.provenance?.source === 'OCR' && (
+            <p className="text-xs text-[#3C5247]">
+              Read by OCR
+              {observation.provenance.page !== null
+                ? ` from page ${String(observation.provenance.page)}`
+                : ''}
+              {observation.provenance.confidence !== null
+                ? ` (${String(Math.round(observation.provenance.confidence))}% confidence)`
+                : ''}
+              . Compare with your original report.
+            </p>
+          )}
+          {observation.provenance !== undefined &&
+            observation.provenance.reviewFlags
+              .filter((flag) => flag === 'LOW_OCR_CONFIDENCE' || flag === 'AMBIGUOUS_CHARACTERS')
+              .map((flag) => (
+                <p key={flag} className="text-xs font-semibold text-amber-800" role="note">
+                  {flag === 'LOW_OCR_CONFIDENCE'
+                    ? 'Low OCR confidence: double-check this row.'
+                    : 'Unclear characters: the value may be misread. Please check it.'}
+                </p>
+              ))}
           <p className="text-sm text-[#3C5247]">
             Value:{' '}
             <strong className="text-[#17251F]">

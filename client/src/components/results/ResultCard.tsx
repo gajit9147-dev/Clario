@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { BookOpen, ExternalLink, HelpCircle, Info } from 'lucide-react';
 import type { AnalysisResult, GroundedExplanation } from '../../types/api';
+import { humanizeStatusTokens, verificationLabel } from '../../utils/patientLabels';
 import { StatusBadge } from '../common/StatusBadge';
 
 export interface ResultCardProps {
@@ -40,7 +41,9 @@ export function ResultCard({
           </div>
           <p className="mt-1 text-xs text-[#3C5247]">
             Verification status:{' '}
-            <span className="font-semibold">{analysis.verificationStatus}</span>
+            <span className="font-semibold">
+              {verificationLabel(analysis.verificationStatus).text}
+            </span>
           </p>
         </div>
         <StatusBadge status={analysis.comparisonStatus} />
@@ -62,7 +65,9 @@ export function ResultCard({
           <h4 className="font-[var(--font-heading)] text-xs font-bold tracking-wide text-[#236B4D] uppercase">
             Range Comparison
           </h4>
-          <p className="mt-1">{explanation?.comparisonExplanation ?? analysis.assessmentReason}</p>
+          <p className="mt-1">
+            {humanizeStatusTokens(explanation?.comparisonExplanation ?? analysis.assessmentReason)}
+          </p>
         </div>
 
         {explanation !== undefined ? (
@@ -75,7 +80,7 @@ export function ResultCard({
               {explanation.groundingStatus === 'FALLBACK_UNVERIFIED_KNOWLEDGE' && (
                 <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#F8FAF8] p-2.5 text-xs text-[#3C5247]">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#236B4D]" aria-hidden="true" />
-                  <span>{explanation.measurementMeaning}</span>
+                  <span>{humanizeStatusTokens(explanation.measurementMeaning)}</span>
                 </p>
               )}
             </div>

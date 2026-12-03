@@ -59,8 +59,26 @@ describe('rate limiter client-capacity protection', () => {
   it('rejects an invalid client-map capacity at construction time', () => {
     expect(() =>
       createRateLimiter({ windowMs: 1_000, maxRequests: 1, maxTrackedClients: 0 }),
-    ).toThrow(/positive safe integer/);
+    ).toThrow(/maxTrackedClients must be a positive safe integer/);
   });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid windowMs value %s',
+    (windowMs) => {
+      expect(() => createRateLimiter({ windowMs, maxRequests: 1 })).toThrow(
+        /windowMs must be a positive safe integer/,
+      );
+    },
+  );
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid maxRequests value %s',
+    (maxRequests) => {
+      expect(() => createRateLimiter({ windowMs: 1_000, maxRequests })).toThrow(
+        /maxRequests must be a positive safe integer/,
+      );
+    },
+  );
 });
 
 describe('rate limiter sliding-window behavior', () => {

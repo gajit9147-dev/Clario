@@ -97,6 +97,14 @@ describe('nginx config', () => {
     expect(httpsBlock).not.toMatch(/add_header Strict[^\n]*(includeSubDomains|preload)/);
   });
 
+  it('is compatible with Ubuntu 24.04 nginx 1.24 (no standalone "http2 on;", which needs 1.25.1+)', () => {
+    for (const f of ['nginx-clario.conf', 'nginx-bootstrap.conf']) {
+      expect(read(f)).not.toMatch(/^\s*http2\s+(on|off)\s*;/m);
+    }
+    expect(httpsBlock).toMatch(/listen 443 ssl http2;/);
+    expect(httpsBlock).toMatch(/listen \[::\]:443 ssl http2;/);
+  });
+
   it('redirects HTTP to HTTPS and keeps SPA fallback and /api/ proxy', () => {
     expect(httpBlock).toContain('return 301 https://$host$request_uri');
     expect(httpsBlock).toContain('try_files $uri $uri/ /index.html');

@@ -82,7 +82,8 @@ Full teardown: destroy the droplet in the DigitalOcean console (stops billing).
 
 ## Risks / limitations
 
-- Not tested on a real droplet (including the deploy-key clone, ufw order and certbot flow); nginx config not validated with `nginx -t` in CI (setup.sh runs it on the droplet).
+- nginx syntax: the HTTPS server block uses `listen 443 ssl http2;` because Ubuntu 24.04 ships nginx 1.24, which does not know the standalone `http2 on;` directive (needs 1.25.1+). `nginx -t` was run on the generated config with the Ubuntu 24.04 nginx 1.24.0 binary (see PR), but the full script was not run on a Droplet.
+- Not tested on a real droplet (including the deploy-key clone, ufw order and certbot flow); `nginx -t` is not part of CI (setup.sh runs it on the droplet).
 - Sessions are in memory: restart wipes them; single process only.
 - Knowledge is `PENDING_REVIEW`: keep staging private.
 - OCR needs about 1.5 GB free; 4 GB plus 2 GB swap is enough, `MemoryMax=2800M` caps the service.

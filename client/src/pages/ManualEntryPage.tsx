@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type SyntheticEvent } from 'react';
+import { useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Plus } from 'lucide-react';
 import { AlertBanner } from '../components/common/AlertBanner';
 import { ManualEntryRow } from '../components/report/ManualEntryRow';
@@ -47,6 +47,8 @@ export function ManualEntryPage({
   const [isReviewing, setIsReviewing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Readonly<Record<number, RowValidationErrors>>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const addRowRef = useRef<HTMLButtonElement>(null);
 
   function handleRowChange(index: number, next: ObservationDraftInput): void {
     setRows((prev) => prev.map((item, idx) => (idx === index ? next : item)));
@@ -67,6 +69,8 @@ export function ManualEntryPage({
     setRows((prev) => prev.filter((_, idx) => idx !== index));
     setRowErrors({});
     setFormError(null);
+    // The removed row's button disappears with it. Put keyboard focus somewhere stable.
+    setTimeout(() => addRowRef.current?.focus(), 0);
   }
 
   function handleProceedToReview(event: SyntheticEvent): void {
@@ -78,6 +82,10 @@ export function ManualEntryPage({
     if (!validation.valid) {
       setFormError(validation.formError);
       setRowErrors(validation.rowErrors);
+      // Move focus to the first invalid field so keyboard and screen-reader users land on the problem.
+      setTimeout(() => {
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      }, 0);
       return;
     }
     setFormError(null);
@@ -191,7 +199,12 @@ export function ManualEntryPage({
         </AlertBanner>
       )}
 
-      <form onSubmit={handleProceedToReview} className="space-y-4" noValidate>
+      <p className="text-xs text-[#3C5247]">
+        Fields marked * are required. Unit and reference range can stay empty if your report does
+        not print them.
+      </p>
+
+      <form ref={formRef} onSubmit={handleProceedToReview} className="space-y-4" noValidate>
         {rows.map((row, index) => (
           <ManualEntryRow
             key={index}
@@ -208,6 +221,7 @@ export function ManualEntryPage({
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
+              ref={addRowRef}
               disabled={rows.length >= MAX_OBSERVATIONS_PER_SESSION || isSubmitting}
               onClick={handleAddRow}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#236B4D] bg-white px-4 py-2 text-sm font-semibold text-[#236B4D] transition hover:bg-[#D7F0E2]/40 disabled:opacity-50"

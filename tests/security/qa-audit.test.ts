@@ -323,6 +323,8 @@ describe('QA Audit — Contradictory AI Phrases & Production Error Log Redaction
       comparisonStatus: 'BELOW_RANGE',
       assessmentReason: 'Value (10.5) is below 12',
       verificationStatus: 'CONFIRMED',
+      valueSource: 'USER_ENTERED',
+      valueSourceLabel: 'Entered by you.',
     };
 
     const phrases = [

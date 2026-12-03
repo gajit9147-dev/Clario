@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { AlertBanner } from '../../components/common/AlertBanner';
 import { PrivacySessionPanel } from '../../components/results/PrivacySessionPanel';
 import { ResultCard } from '../../components/results/ResultCard';
+import { ResultsOverviewTable } from '../../components/results/ResultsOverviewTable';
 import type { AnalysisResult, GroundedExplanation, SessionCredentials } from '../../types/api';
 import { matchExplanationsToResults } from '../../utils/explanationMatcher';
 
@@ -35,6 +36,7 @@ export function ResultsDashboardScreen({
   ).length;
 
   const matchedItems = matchExplanationsToResults(analysisResults, explanations);
+  const cardId = (_result: AnalysisResult, index: number): string => `result-card-${String(index)}`;
 
   return (
     <div className="space-y-6">
@@ -93,7 +95,7 @@ export function ResultsDashboardScreen({
             <p className="mt-1 text-2xl font-extrabold text-[#17251F]">{String(withinCount)}</p>
           </div>
           <div className="rounded-xl bg-amber-50 p-3.5">
-            <p className="text-xs font-medium text-amber-900">Below / Above Range</p>
+            <p className="text-xs font-medium text-amber-900">Outside Lab Range</p>
             <p className="mt-1 text-2xl font-extrabold text-amber-950">{String(outsideCount)}</p>
           </div>
           <div className="rounded-xl bg-slate-100 p-3.5">
@@ -110,19 +112,32 @@ export function ResultsDashboardScreen({
           The backend returned zero observations for this session.
         </AlertBanner>
       ) : (
-        <section aria-labelledby="cbc-results-heading" className="space-y-4">
-          <h2 id="cbc-results-heading" className="sr-only">
-            Individual CBC results
-          </h2>
-          {matchedItems.map((item, idx) => (
-            <ResultCard
-              key={`${item.analysis.observationId}-${String(idx)}`}
-              analysis={item.analysis}
-              explanation={item.explanation}
-              unavailableReason={item.unavailableReason}
-            />
-          ))}
-        </section>
+        <>
+          <section aria-labelledby="cbc-overview-heading" className="space-y-3">
+            <h2 id="cbc-overview-heading" className="sr-only">
+              Results overview
+            </h2>
+            <ResultsOverviewTable results={analysisResults} cardId={cardId} />
+          </section>
+          <section aria-labelledby="cbc-results-heading" className="space-y-4">
+            <h2 id="cbc-results-heading" className="sr-only">
+              Individual CBC results
+            </h2>
+            {matchedItems.map((item, idx) => (
+              <div
+                key={`${item.analysis.observationId}-${String(idx)}`}
+                id={cardId(item.analysis, idx)}
+                className="scroll-mt-4"
+              >
+                <ResultCard
+                  analysis={item.analysis}
+                  explanation={item.explanation}
+                  unavailableReason={item.unavailableReason}
+                />
+              </div>
+            ))}
+          </section>
+        </>
       )}
 
       {credentials !== null && (

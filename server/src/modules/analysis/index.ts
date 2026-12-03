@@ -5,6 +5,7 @@ export type {
   ComparisonStatus,
   ParsedRangeBounds,
   RangeKind,
+  ValueSourceKind,
 } from './analysis.types.js';
 export {
   parseReferenceRange,

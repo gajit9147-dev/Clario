@@ -28,6 +28,11 @@ export interface GroundedExplanation {
   readonly measurementMeaning: string;
   readonly comparisonStatus: ComparisonStatus;
   readonly comparisonExplanation: string;
+  /** Deterministic statement of what the report says. Never written by the AI model. */
+  readonly labResultStatement: string;
+  /** Fixed notice separating the lab result from any possible interpretation. */
+  readonly interpretationNotice: string;
+  readonly professionalReviewNotice: string;
   readonly limitations: readonly string[];
   readonly doctorQuestions: readonly string[];
   readonly chunkIds: readonly string[];

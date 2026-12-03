@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRateLimiter } from '../../server/src/middleware/rateLimiter.js';
 import { AppError } from '../../server/src/utils/errors.js';
@@ -12,9 +12,9 @@ function invokeLimiter(
   limiter: ReturnType<typeof createRateLimiter>,
   ip: string,
 ): { error: unknown; setHeader: ReturnType<typeof vi.fn> } {
-  const next = vi.fn<NextFunction>();
+  const next = vi.fn();
   const setHeader = vi.fn();
-  limiter({ ip } as Request, { setHeader } as unknown as Response, next);
+  limiter({ ip } as unknown as Request, { setHeader } as unknown as Response, next);
   return { error: next.mock.calls[0]?.[0], setHeader };
 }
 
@@ -59,6 +59,24 @@ describe('rate limiter client-capacity protection', () => {
   it('rejects an invalid client-map capacity at construction time', () => {
     expect(() =>
       createRateLimiter({ windowMs: 1_000, maxRequests: 1, maxTrackedClients: 0 }),
-    ).toThrow(/positive safe integer/);
+    ).toThrow(/maxTrackedClients must be a positive safe integer/);
   });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid windowMs value %s',
+    (windowMs) => {
+      expect(() => createRateLimiter({ windowMs, maxRequests: 1 })).toThrow(
+        /windowMs must be a positive safe integer/,
+      );
+    },
+  );
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid maxRequests value %s',
+    (maxRequests) => {
+      expect(() => createRateLimiter({ windowMs: 1_000, maxRequests })).toThrow(
+        /maxRequests must be a positive safe integer/,
+      );
+    },
+  );
 });

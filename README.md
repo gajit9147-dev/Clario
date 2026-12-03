@@ -38,29 +38,31 @@ npm run dev
 
 Key environment variables (validated via `server/src/config/env.ts` — never put `GEMINI_API_KEY` in `client/`):
 
-| Variable                      | Default                 | Purpose                                                                                                       |
-| ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                    | `development`           | Runtime environment (`development \| test \| production`)                                                     |
-| `PORT`                        | `4000`                  | Backend HTTP port                                                                                             |
-| `TRUST_PROXY`                 | `false`                 | Express `trust proxy` topology (`false` for direct/local, `1` for one reverse proxy, preset, or IP/CIDR list) |
-| `CORS_ORIGIN`                 | `http://localhost:5173` | Comma-separated allowed frontend origins                                                                      |
-| `LOG_LEVEL`                   | `info`                  | Logging verbosity (`error \| warn \| info \| debug`)                                                          |
-| `KNOWLEDGE_DATA_DIR`          | `knowledge`             | Directory containing CBC concepts, chunks, and sources                                                        |
-| `GEMINI_API_KEY`              | _(unset)_               | Backend-only Gemini API key; when unset or knowledge is unapproved, Clario serves safe fallback explanations  |
-| `GEMINI_MODEL`                | `gemini-2.5-flash`      | Gemini model ID                                                                                               |
-| `GEMINI_TIMEOUT_MS`           | `15000`                 | Per-attempt Gemini HTTP timeout (ms)                                                                          |
-| `GEMINI_MAX_RETRIES`          | `1`                     | Retry attempts for transient Gemini HTTP failures (`429`, `5xx`)                                              |
-| `AI_RATE_LIMIT_MAX`           | `30`                    | Max requests per IP within `AI_RATE_LIMIT_WINDOW_MS`                                                          |
-| `AI_RATE_LIMIT_WINDOW_MS`     | `60000`                 | Explanation rate-limit window (ms)                                                                            |
-| `SESSION_TTL_MS`              | `1800000`               | Temporary report session TTL (ms, default 30 min)                                                             |
-| `SESSION_CLEANUP_INTERVAL_MS` | `300000`                | Periodic expired-session sweep interval (ms, default 5 min)                                                   |
-| `UPLOAD_RATE_LIMIT_MAX`       | `10`                    | Max PDF uploads per IP within `UPLOAD_RATE_LIMIT_WINDOW_MS`                                                   |
-| `UPLOAD_RATE_LIMIT_WINDOW_MS` | `60000`                 | Upload rate-limit window (ms)                                                                                 |
-| `OCR_ENABLED`                 | `true`                  | Enable local OCR for scanned PDFs                                                                             |
-| `OCR_MAX_PAGES`               | `5`                     | Max pages OCR'd (hard cap 5)                                                                                  |
-| `OCR_TIMEOUT_MS`              | `30000`                 | OCR deadline (ms, hard cap 30000)                                                                             |
-| `OCR_MAX_CONCURRENT_JOBS`     | `1`                     | Concurrent OCR jobs (1 to 2); extra jobs get 503                                                              |
-| `OCR_MAX_RSS_MB`              | `1536`                  | Process memory guard for OCR (MB); host needs about 1.5 GB free                                               |
+| Variable                              | Default                 | Purpose                                                                                                       |
+| ------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                            | `development`           | Runtime environment (`development \| test \| production`)                                                     |
+| `PORT`                                | `4000`                  | Backend HTTP port                                                                                             |
+| `TRUST_PROXY`                         | `false`                 | Express `trust proxy` topology (`false` for direct/local, `1` for one reverse proxy, preset, or IP/CIDR list) |
+| `CORS_ORIGIN`                         | `http://localhost:5173` | Comma-separated allowed frontend origins                                                                      |
+| `LOG_LEVEL`                           | `info`                  | Logging verbosity (`error \| warn \| info \| debug`)                                                          |
+| `KNOWLEDGE_DATA_DIR`                  | `knowledge`             | Directory containing CBC concepts, chunks, and sources                                                        |
+| `GEMINI_API_KEY`                      | _(unset)_               | Backend-only Gemini API key; when unset or knowledge is unapproved, Clario serves safe fallback explanations  |
+| `GEMINI_MODEL`                        | `gemini-2.5-flash`      | Gemini model ID                                                                                               |
+| `GEMINI_TIMEOUT_MS`                   | `15000`                 | Per-attempt Gemini HTTP timeout (ms)                                                                          |
+| `GEMINI_MAX_RETRIES`                  | `1`                     | Retry attempts for transient Gemini HTTP failures (`429`, `5xx`)                                              |
+| `AI_RATE_LIMIT_MAX`                   | `30`                    | Max requests per IP within `AI_RATE_LIMIT_WINDOW_MS`                                                          |
+| `AI_RATE_LIMIT_WINDOW_MS`             | `60000`                 | Explanation rate-limit window (ms)                                                                            |
+| `SESSION_TTL_MS`                      | `1800000`               | Temporary report session TTL (ms, default 30 min)                                                             |
+| `SESSION_CLEANUP_INTERVAL_MS`         | `300000`                | Periodic expired-session sweep interval (ms, default 5 min)                                                   |
+| `UPLOAD_RATE_LIMIT_MAX`               | `10`                    | Max PDF uploads per IP within `UPLOAD_RATE_LIMIT_WINDOW_MS`                                                   |
+| `UPLOAD_RATE_LIMIT_WINDOW_MS`         | `60000`                 | Upload rate-limit window (ms)                                                                                 |
+| `SESSION_CREATE_RATE_LIMIT_MAX`       | `30`                    | Max session creations per IP within `SESSION_CREATE_RATE_LIMIT_WINDOW_MS`                                     |
+| `SESSION_CREATE_RATE_LIMIT_WINDOW_MS` | `60000`                 | Session creation rate-limit window (ms)                                                                       |
+| `OCR_ENABLED`                         | `true`                  | Enable local OCR for scanned PDFs                                                                             |
+| `OCR_MAX_PAGES`                       | `5`                     | Max pages OCR'd (hard cap 5)                                                                                  |
+| `OCR_TIMEOUT_MS`                      | `30000`                 | OCR deadline (ms, hard cap 30000)                                                                             |
+| `OCR_MAX_CONCURRENT_JOBS`             | `1`                     | Concurrent OCR jobs (1 to 2); extra jobs get 503                                                              |
+| `OCR_MAX_RSS_MB`                      | `1536`                  | Process memory guard for OCR (MB); host needs about 1.5 GB free                                               |
 
 Frontend (build-time, public, never a secret; see `client/.env.example`):
 

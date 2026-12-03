@@ -83,10 +83,6 @@ if [ ! -f /etc/clario/clario.env ]; then
   chmod 640 /etc/clario/clario.env
 fi
 
-install -m 644 "$APP_DIR/deploy/digitalocean/clario.service" /etc/systemd/system/clario.service
-systemctl daemon-reload
-systemctl enable --now clario
-
 # Firewall FIRST (before certbot): allow SSH (every port sshd listens on, default 22), HTTP, HTTPS; then enable and verify.
 SSH_PORTS="$( (sshd -T 2>/dev/null | awk '$1=="port"{print $2}') || true)"
 [ -n "$SSH_PORTS" ] || SSH_PORTS=22
@@ -102,6 +98,11 @@ echo "$UFW_STATUS" | grep -q '^Status: active' || { echo "ufw is not active; abo
 for p in $SSH_PORTS 80 443; do
   echo "$UFW_STATUS" | grep -Eq "^${p}/tcp +ALLOW" || { echo "ufw rule for ${p}/tcp missing; aborting" >&2; exit 1; }
 done
+
+# Start the API only after the firewall is verified, so port 4000 is never reachable from outside.
+install -m 644 "$APP_DIR/deploy/digitalocean/clario.service" /etc/systemd/system/clario.service
+systemctl daemon-reload
+systemctl enable --now clario
 
 # Nginx: HTTP-only bootstrap site, get the certificate, then install the final HTTPS site
 sed "s#__DOMAIN__#${DOMAIN}#g" "$APP_DIR/deploy/digitalocean/nginx-bootstrap.conf" > /etc/nginx/sites-available/clario

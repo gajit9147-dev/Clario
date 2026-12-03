@@ -66,6 +66,12 @@ describe('setup.sh', () => {
     expect(s).not.toMatch(/ghp_|github_pat_|x-access-token/);
   });
 
+  it('starts the clario service only after ufw is enabled so port 4000 is never exposed', () => {
+    expect(s.indexOf('systemctl enable --now clario')).toBeGreaterThan(
+      s.indexOf('ufw --force enable'),
+    );
+  });
+
   it('enables and verifies ufw (SSH, 80, 443) before requesting the certificate', () => {
     const enable = s.indexOf('ufw --force enable');
     const verify = s.indexOf("grep -q '^Status: active'");
@@ -120,5 +126,27 @@ describe('docs', () => {
     expect(r).toMatch(/read-only/i);
     expect(r).toMatch(/ufw/i);
     expect(r).toMatch(/HSTS/);
+  });
+});
+
+describe('systemd unit hardening', () => {
+  const unit = read('clario.service');
+
+  it.each([
+    'NoNewPrivileges=true',
+    'PrivateTmp=true',
+    'ProtectKernelTunables=true',
+    'ProtectControlGroups=true',
+    'RestrictSUIDSGID=true',
+    'CapabilityBoundingSet=\n',
+    'User=clario',
+    'MemoryMax=',
+  ])('contains %s', (directive) => {
+    expect(unit).toContain(directive);
+  });
+
+  it('runs as a non-root user with no secrets inline', () => {
+    expect(unit).not.toMatch(/^Environment=.*(KEY|TOKEN|SECRET)/im);
+    expect(unit).toContain('EnvironmentFile=/etc/clario/clario.env');
   });
 });

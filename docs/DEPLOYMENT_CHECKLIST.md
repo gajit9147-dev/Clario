@@ -10,6 +10,14 @@ Clario has NOT been deployed. Complete every item before any public deployment.
 - [ ] `GEMINI_API_KEY` set only as a server secret (or left empty to use safe fallback); never in `client/`.
 - [ ] `UPLOAD_RATE_LIMIT_*`, `AI_RATE_LIMIT_*`, `SESSION_TTL_MS` reviewed.
 
+## Split-domain staging (Cloudflare Pages frontend + Render backend)
+
+- [ ] Backend (Render): `NODE_ENV=production`, `TRUST_PROXY=1`, `CORS_ORIGIN=https://<project>.pages.dev` (exact origin: https, no trailing slash, no path; use a comma-separated list for more than one). Server binds `0.0.0.0` on Render's `PORT`.
+- [ ] Frontend (Pages) build variable: `VITE_API_BASE_URL=https://<service>.onrender.com/api/v1` (public, non-secret; baked in at build time, so rebuild after changing it). Unset means `/api/v1` (local dev proxy only).
+- [ ] Confirm in the browser that API calls go to the Render URL and that CORS succeeds from the exact Pages origin.
+- [ ] Render free tier (512 MB) is too small for OCR (needs about 1.5 GB free); use a paid instance with 2 GB or more, or set `OCR_ENABLED=false`.
+- [ ] Never put `GEMINI_API_KEY` or any secret in a `VITE_*` variable.
+
 ## OCR and resources
 
 - [ ] Host has at least 1.5 GB RAM free for OCR (`OCR_MAX_RSS_MB`); keep `OCR_MAX_CONCURRENT_JOBS` at 1 on small hosts.

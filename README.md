@@ -54,6 +54,21 @@ Key environment variables (validated via `server/src/config/env.ts` — never pu
 | `AI_RATE_LIMIT_WINDOW_MS`     | `60000`                 | Explanation rate-limit window (ms)                                                                            |
 | `SESSION_TTL_MS`              | `1800000`               | Temporary report session TTL (ms, default 30 min)                                                             |
 | `SESSION_CLEANUP_INTERVAL_MS` | `300000`                | Periodic expired-session sweep interval (ms, default 5 min)                                                   |
+| `UPLOAD_RATE_LIMIT_MAX`       | `10`                    | Max PDF uploads per IP within `UPLOAD_RATE_LIMIT_WINDOW_MS`                                                   |
+| `UPLOAD_RATE_LIMIT_WINDOW_MS` | `60000`                 | Upload rate-limit window (ms)                                                                                 |
+| `OCR_ENABLED`                 | `true`                  | Enable local OCR for scanned PDFs                                                                             |
+| `OCR_MAX_PAGES`               | `5`                     | Max pages OCR'd (hard cap 5)                                                                                  |
+| `OCR_TIMEOUT_MS`              | `30000`                 | OCR deadline (ms, hard cap 30000)                                                                             |
+| `OCR_MAX_CONCURRENT_JOBS`     | `1`                     | Concurrent OCR jobs (1 to 2); extra jobs get 503                                                              |
+| `OCR_MAX_RSS_MB`              | `1536`                  | Process memory guard for OCR (MB); host needs about 1.5 GB free                                               |
+
+Frontend (build-time, public, never a secret; see `client/.env.example`):
+
+| Variable            | Default   | Purpose                                                                                                                           |
+| ------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL` | `/api/v1` | Backend API base URL. Set to `https://YOUR-RENDER-SERVICE.onrender.com/api/v1` when frontend and backend are on separate domains. |
+
+The server listens on `0.0.0.0` at `PORT` (Render sets `PORT`). `CORS_ORIGIN` must exactly match the frontend origin (scheme and host, no trailing slash).
 
 ---
 

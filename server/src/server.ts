@@ -4,7 +4,7 @@ import { loadEnvConfig } from './config/env.js';
 const env = loadEnvConfig();
 const app = createApp({ env });
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.info(`Clario server listening on port ${String(env.PORT)} (${env.NODE_ENV})`);
 });
 

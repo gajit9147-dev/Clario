@@ -68,11 +68,55 @@ export interface ApiClientConfig {
   readonly fetchFn?: typeof fetch;
 }
 
+export const DEFAULT_API_BASE_URL = '/api/v1';
+
+/**
+ * Resolves the backend API base URL. Undefined, empty or whitespace-only values fall back to the
+ * same-origin default. Otherwise the value must be a root-relative path (starting with a single
+ * "/") or an absolute http(s) URL. A trailing slash is removed. Invalid values throw.
+ */
+export function resolveApiBaseUrl(raw: unknown): string {
+  if (raw === undefined || raw === null) {
+    return DEFAULT_API_BASE_URL;
+  }
+  if (typeof raw !== 'string') {
+    throw new Error('Invalid API base URL: expected a string.');
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed === 'undefined' || trimmed === 'null') {
+    return DEFAULT_API_BASE_URL;
+  }
+  const withoutTrailingSlash = trimmed.replace(/\/+$/, '');
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return withoutTrailingSlash.length > 0 ? withoutTrailingSlash : DEFAULT_API_BASE_URL;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(
+      'Invalid VITE_API_BASE_URL: use a path like /api/v1 or an http(s) URL like https://host/api/v1.',
+    );
+  }
+  if (
+    (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+    parsed.search.length > 0 ||
+    parsed.hash.length > 0 ||
+    parsed.username.length > 0 ||
+    parsed.password.length > 0
+  ) {
+    throw new Error(
+      'Invalid VITE_API_BASE_URL: must be http(s) without credentials, query or fragment.',
+    );
+  }
+  return withoutTrailingSlash;
+}
+
 const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_LONG_OPERATION_TIMEOUT_MS = 60_000;
 
 export function createClarioApiClient(config: ApiClientConfig = {}): ClarioApiClient {
-  const baseUrl = config.baseUrl ?? '/api/v1';
+  const baseUrl = resolveApiBaseUrl(config.baseUrl ?? import.meta.env.VITE_API_BASE_URL);
   const defaultTimeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const longOperationTimeoutMs =
     config.longOperationTimeoutMs ?? config.timeoutMs ?? DEFAULT_LONG_OPERATION_TIMEOUT_MS;

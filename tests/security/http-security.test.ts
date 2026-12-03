@@ -11,6 +11,24 @@ const env = loadEnvConfig({
 const app = createApp({ env });
 
 describe('Security Boundaries', () => {
+  it('matches CORS_ORIGIN exactly (no trailing slash, no sibling origins)', async () => {
+    const pagesApp = createApp({
+      env: loadEnvConfig({
+        NODE_ENV: 'production',
+        PORT: '4000',
+        CORS_ORIGIN: 'https://clario.pages.dev',
+      }),
+    });
+    const exact = await request(pagesApp)
+      .get('/api/v1/health')
+      .set('Origin', 'https://clario.pages.dev');
+    expect(exact.headers['access-control-allow-origin']).toBe('https://clario.pages.dev');
+    for (const origin of ['https://clario.pages.dev/', 'https://other.pages.dev']) {
+      const res = await request(pagesApp).get('/api/v1/health').set('Origin', origin);
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    }
+  });
+
   it('sets Helmet security headers and hides x-powered-by', async () => {
     const res = await request(app).get('/api/v1/health');
     expect(res.headers['x-powered-by']).toBeUndefined();

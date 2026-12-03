@@ -1,0 +1,23 @@
+[Unit]
+Description=Clario API server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=clario
+Group=clario
+WorkingDirectory=/opt/clario
+EnvironmentFile=/etc/clario/clario.env
+ExecStart=/usr/bin/node server/dist/server.js
+Restart=on-failure
+RestartSec=3
+# Single process only: sessions are in memory. Cap memory below the 4 GB host.
+MemoryMax=2800M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

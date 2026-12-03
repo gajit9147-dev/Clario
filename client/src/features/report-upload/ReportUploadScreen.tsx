@@ -48,6 +48,15 @@ export function ReportUploadScreen({
   }
 
   const displayError = clientError ?? serverError;
+  // One live region that is always mounted: screen readers announce text changes inside a region
+  // that already exists, but often miss a status element that appears together with its text.
+  const statusMessage = isUploading
+    ? 'Uploading the PDF and extracting CBC values. This can take up to a minute for scanned files.'
+    : isValidating
+      ? 'Checking the selected file.'
+      : selectedFile !== null
+        ? `${selectedFile.name} is ready. Choose Extract CBC Values to continue.`
+        : '';
 
   return (
     <section className="space-y-6 rounded-3xl border border-[#D7F0E2] bg-white p-6 shadow-xs sm:p-8">
@@ -70,12 +79,12 @@ export function ReportUploadScreen({
         }}
       />
 
+      <p role="status" aria-live="polite" className="sr-only">
+        {statusMessage}
+      </p>
+
       {isUploading && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center gap-3 rounded-xl border border-[#D7F0E2] bg-[#F8FAF8] p-4 text-sm text-[#17251F]"
-        >
+        <div className="flex items-center gap-3 rounded-xl border border-[#D7F0E2] bg-[#F8FAF8] p-4 text-sm text-[#17251F]">
           <Loader2 className="h-5 w-5 animate-spin text-[#236B4D]" aria-hidden="true" />
           <span>Uploading PDF and extracting CBC observations...</span>
         </div>

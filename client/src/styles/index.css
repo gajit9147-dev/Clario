@@ -43,3 +43,10 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The file input is visually hidden, so its focus ring would be invisible. Draw it on the whole
+   dropzone instead (WCAG 2.4.7, 2.4.11). */
+label:has(> input[type='file']:focus-visible) {
+  outline: 3px solid #236b4d;
+  outline-offset: 2px;
+}

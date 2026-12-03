@@ -28,14 +28,17 @@ export function App({ apiClient }: AppProps): ReactElement {
   const workflow = useClarioWorkflow(client);
   const { state } = workflow;
   const mainRef = useRef<HTMLElement>(null);
-  const isFirstRender = useRef(true);
+  const shownScreen = useRef<WorkflowScreen | null>(null);
 
   // Single-page navigation never reloads the page, so tell assistive technology about it: update
   // the document title and move focus to the new screen's heading (or the main region).
   useEffect(() => {
     document.title = SCREEN_TITLES[state.screen];
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
+    // Compare with the screen already shown instead of using a "first render" flag: React
+    // StrictMode runs effects twice in development and a flag would move focus on page load.
+    const previous = shownScreen.current;
+    shownScreen.current = state.screen;
+    if (previous === null || previous === state.screen) {
       return;
     }
     const heading = mainRef.current?.querySelector<HTMLElement>('h1');

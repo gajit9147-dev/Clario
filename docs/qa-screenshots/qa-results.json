@@ -1,0 +1,382 @@
+[
+  {
+    "name": "390px digital: landing has no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: keyboard Tab reaches \"Upload CBC PDF Report\"",
+    "ok": true,
+    "detail": "Upload CBC PDF Report"
+  },
+  {
+    "name": "390px digital: upload reaches review screen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: extracted rows start UNVERIFIED",
+    "ok": true,
+    "detail": "count=6"
+  },
+  {
+    "name": "390px digital: unconfirmed rows are NOT_ASSESSED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: correcting a value (10.6 -> 10.7) marks it CORRECTED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: every row confirmed or corrected by the reviewer",
+    "ok": true,
+    "detail": "unverified=0"
+  },
+  {
+    "name": "390px digital: results show deterministic statuses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: results show the safety disclaimer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: results have no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: session deletion confirmed in UI",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px digital: deleted session returns 404",
+    "ok": true,
+    "detail": "status=404"
+  },
+  {
+    "name": "390px scanned: landing has no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: upload reaches review screen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: extracted rows start UNVERIFIED",
+    "ok": true,
+    "detail": "count=5"
+  },
+  {
+    "name": "390px scanned: OCR notice shown",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: OCR provenance shown on rows",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: unconfirmed rows are NOT_ASSESSED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: correcting a value (10.6 -> 10.7) marks it CORRECTED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: every row confirmed or corrected by the reviewer",
+    "ok": true,
+    "detail": "unverified=0"
+  },
+  {
+    "name": "390px scanned: results show deterministic statuses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: results show the safety disclaimer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: results have no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: session deletion confirmed in UI",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "390px scanned: deleted session returns 404",
+    "ok": true,
+    "detail": "status=404"
+  },
+  {
+    "name": "768px digital: landing has no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: keyboard Tab reaches \"Upload CBC PDF Report\"",
+    "ok": true,
+    "detail": "Upload CBC PDF Report"
+  },
+  {
+    "name": "768px digital: upload reaches review screen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: extracted rows start UNVERIFIED",
+    "ok": true,
+    "detail": "count=6"
+  },
+  {
+    "name": "768px digital: unconfirmed rows are NOT_ASSESSED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: correcting a value (10.6 -> 10.7) marks it CORRECTED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: every row confirmed or corrected by the reviewer",
+    "ok": true,
+    "detail": "unverified=0"
+  },
+  {
+    "name": "768px digital: results show deterministic statuses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: results show the safety disclaimer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: results have no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: session deletion confirmed in UI",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px digital: deleted session returns 404",
+    "ok": true,
+    "detail": "status=404"
+  },
+  {
+    "name": "768px scanned: landing has no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: upload reaches review screen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: extracted rows start UNVERIFIED",
+    "ok": true,
+    "detail": "count=5"
+  },
+  {
+    "name": "768px scanned: OCR notice shown",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: OCR provenance shown on rows",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: unconfirmed rows are NOT_ASSESSED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: correcting a value (10.6 -> 10.7) marks it CORRECTED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: every row confirmed or corrected by the reviewer",
+    "ok": true,
+    "detail": "unverified=0"
+  },
+  {
+    "name": "768px scanned: results show deterministic statuses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: results show the safety disclaimer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: results have no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: session deletion confirmed in UI",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "768px scanned: deleted session returns 404",
+    "ok": true,
+    "detail": "status=404"
+  },
+  {
+    "name": "1280px digital: landing has no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: keyboard Tab reaches \"Upload CBC PDF Report\"",
+    "ok": true,
+    "detail": "Upload CBC PDF Report"
+  },
+  {
+    "name": "1280px digital: upload reaches review screen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: extracted rows start UNVERIFIED",
+    "ok": true,
+    "detail": "count=6"
+  },
+  {
+    "name": "1280px digital: unconfirmed rows are NOT_ASSESSED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: correcting a value (10.6 -> 10.7) marks it CORRECTED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: every row confirmed or corrected by the reviewer",
+    "ok": true,
+    "detail": "unverified=0"
+  },
+  {
+    "name": "1280px digital: results show deterministic statuses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: results show the safety disclaimer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: results have no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: session deletion confirmed in UI",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px digital: deleted session returns 404",
+    "ok": true,
+    "detail": "status=404"
+  },
+  {
+    "name": "1280px scanned: landing has no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: upload reaches review screen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: extracted rows start UNVERIFIED",
+    "ok": true,
+    "detail": "count=5"
+  },
+  {
+    "name": "1280px scanned: OCR notice shown",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: OCR provenance shown on rows",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: unconfirmed rows are NOT_ASSESSED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: correcting a value (10.6 -> 10.7) marks it CORRECTED",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: every row confirmed or corrected by the reviewer",
+    "ok": true,
+    "detail": "unverified=0"
+  },
+  {
+    "name": "1280px scanned: results show deterministic statuses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: results show the safety disclaimer",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: results have no horizontal overflow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: session deletion confirmed in UI",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "1280px scanned: deleted session returns 404",
+    "ok": true,
+    "detail": "status=404"
+  },
+  {
+    "name": "forged CONFIRMED on create is rejected (400)",
+    "ok": true,
+    "detail": "status=400"
+  }
+]

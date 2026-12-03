@@ -88,8 +88,9 @@ export function ReportUploadScreen({
       )}
 
       <AlertBanner variant="info" title="About Scanned PDFs">
-        Scanned image-only PDFs without selectable text are not supported yet because OCR is not
-        enabled. If your report is a scan, use manual entry instead.
+        Scanned image-only PDFs (up to 5 pages) are read with OCR on the server. OCR can misread
+        digits, units and ranges, so every value stays unverified until you check it against your
+        original report. Unclear lines are listed for you instead of being guessed.
       </AlertBanner>
 
       <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">

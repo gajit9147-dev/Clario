@@ -1,0 +1,166 @@
+{
+  "findings": [],
+  "checks": [
+    {
+      "name": "landing @320: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "manual-validation-errors @320: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "upload-empty @320: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review @320: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review-editing @320: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "results @320: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "landing @375: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "keyboard: first Tab stop is the skip link",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: Tab reaches Upload button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: focus moves to the new screen heading",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: Tab reaches the file input",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: focused dropzone shows a visible ring",
+      "ok": true,
+      "detail": "solid 3px rgb(23, 37, 31)"
+    },
+    {
+      "name": "keyboard: Tab reaches Extract button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: review screen heading receives focus",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: Tab reaches a row-specific Confirm button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: confirming by keyboard updates the status",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: Tab reaches Run Analysis",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: unchecked values trigger the confirmation prompt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: prompt moves focus to the safe choice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard: Escape closes the prompt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manual-validation-errors @375: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "upload-empty @375: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review @375: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review-editing @375: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "results @375: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "landing @768: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "manual-validation-errors @768: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "upload-empty @768: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review @768: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review-editing @768: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "results @768: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "landing @1280: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "manual-validation-errors @1280: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "upload-empty @1280: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review @1280: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "review-editing @1280: no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "results @1280: no horizontal overflow",
+      "ok": true
+    }
+  ]
+}

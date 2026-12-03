@@ -60,7 +60,9 @@ try {
     args: ['--no-sandbox'],
   });
 
-  for (const vp of viewports) {
+  for (const vp of viewports.filter(
+    (v) => !process.env.QA_ONLY || v.name === process.env.QA_ONLY,
+  )) {
     for (const kind of ['digital', 'scanned']) {
       const tag = `${vp.name}px ${kind}`;
       const context = await browser.newContext({
@@ -112,7 +114,7 @@ try {
         await page.getByText('Review Extracted CBC Values').waitFor({ timeout: 60000 });
         await shot('03-review');
         record(`${tag}: upload reaches review screen`, true);
-        const unverified = await page.getByText('UNVERIFIED', { exact: true }).count();
+        const unverified = await page.getByText('Not checked yet', { exact: true }).count();
         record(`${tag}: extracted rows start UNVERIFIED`, unverified >= 4, `count=${unverified}`);
         if (kind === 'scanned') {
           record(`${tag}: OCR notice shown`, (await page.getByText(/read with OCR/i).count()) > 0);
@@ -136,33 +138,34 @@ try {
 
         // Correct one value through the Edit form, confirm the others.
         await page
-          .getByRole('button', { name: /^Edit$/ })
+          .getByRole('button', { name: /^Edit .+ value$/ })
           .first()
           .click();
-        const valueInput = page.getByLabel('Edit result value');
+        const valueInput = page.getByRole('form', { name: /^Edit / }).getByLabel('Value');
         const original = await valueInput.inputValue();
         await valueInput.fill('10.7');
         await shot('04-editing');
         await page.getByRole('button', { name: /Save Correction/ }).click();
-        await page.getByText('CORRECTED', { exact: true }).first().waitFor();
+        await page.getByText('Corrected by you', { exact: true }).first().waitFor();
         record(`${tag}: correcting a value (${original} -> 10.7) marks it CORRECTED`, true);
         // Row 0 is the corrected row. Confirm every other row once, in order, as a reviewer would.
-        const confirmCount = await page.getByRole('button', { name: /^Confirm$/ }).count();
+        const confirmCount = await page.getByRole('button', { name: /^Confirm .+ value$/ }).count();
         for (let i = 1; i < confirmCount; i += 1) {
-          const before = await page.getByText('UNVERIFIED', { exact: true }).count();
+          const before = await page.getByText('Not checked yet', { exact: true }).count();
           await page
-            .getByRole('button', { name: /^Confirm$/ })
+            .getByRole('button', { name: /^Confirm .+ value$/ })
             .nth(i)
             .click();
           await page.waitForFunction(
             (n) =>
-              [...document.querySelectorAll('span')].filter((el) => el.textContent === 'UNVERIFIED')
-                .length < n,
+              [...document.querySelectorAll('span')].filter(
+                (el) => el.children.length === 0 && el.textContent === 'Not checked yet',
+              ).length < n,
             before,
             { timeout: 15000 },
           );
         }
-        const stillUnverified = await page.getByText('UNVERIFIED', { exact: true }).count();
+        const stillUnverified = await page.getByText('Not checked yet', { exact: true }).count();
         record(
           `${tag}: every row confirmed or corrected by the reviewer`,
           stillUnverified === 0,
@@ -170,6 +173,8 @@ try {
         );
         await shot('05-confirmed');
         await page.getByRole('button', { name: /Run Analysis/ }).click();
+        const goOn = page.getByRole('button', { name: 'Continue anyway' });
+        if (await goOn.isVisible().catch(() => false)) await goOn.click();
         await page
           .getByText(/Report summary|Individual CBC results/i)
           .first()

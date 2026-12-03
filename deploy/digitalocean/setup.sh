@@ -2,10 +2,20 @@
 # Clario single-droplet setup (Ubuntu 24.04, 4 GB). Run as root ON THE DROPLET:
 #   DOMAIN=clario.example.com EMAIL=you@example.com bash setup.sh
 # Does not create cloud resources and contains no secrets.
+# Repeat-run safe: existing /etc/clario/clario.env is never overwritten; the repo is updated with
+# fast-forward only; nothing is deleted except the nginx "default" site symlink.
 set -euo pipefail
 
 : "${DOMAIN:?Set DOMAIN (e.g. clario.example.com or <droplet-ip>.sslip.io)}"
 : "${EMAIL:?Set EMAIL for certificate expiry notices}"
+if ! [[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || [[ "$DOMAIN" != *.* ]]; then
+  echo "DOMAIN must be a bare hostname (no scheme, path or spaces), e.g. clario.example.com" >&2
+  exit 1
+fi
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run as root." >&2
+  exit 1
+fi
 REPO_URL="${REPO_URL:-https://github.com/gajit9147-dev/Clario.git}"
 REF="${REF:-main}"
 APP_DIR=/opt/clario
@@ -36,7 +46,11 @@ else
   git clone "$REPO_URL" "$APP_DIR"
 fi
 git -C "$APP_DIR" checkout "$REF"
-git -C "$APP_DIR" pull --ff-only origin "$REF" || true
+# Fast-forward only when REF is a branch (a tag or commit SHA stays pinned)
+if git -C "$APP_DIR" show-ref --verify --quiet "refs/remotes/origin/$REF"; then
+  git -C "$APP_DIR" merge --ff-only "origin/$REF"
+fi
+echo "Deploying commit: $(git -C "$APP_DIR" rev-parse HEAD)"
 cd "$APP_DIR"
 npm ci
 npm run build   # frontend uses same-origin /api/v1 (do NOT set VITE_API_BASE_URL on this single-domain setup)
@@ -61,6 +75,7 @@ rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
 certbot --nginx -d "$DOMAIN" -m "$EMAIL" --agree-tos --no-eff-email --redirect -n
 
+# Firewall: only SSH (22), HTTP (80) and HTTPS (443). Node listens on 4000 but is not opened.
 ufw allow OpenSSH
 ufw allow 'Nginx Full'
 ufw --force enable

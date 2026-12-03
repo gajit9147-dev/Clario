@@ -67,7 +67,10 @@ Key environment variables (validated via `server/src/config/env.ts` — never pu
 
 ## PDF / OCR & Deployment Limitations
 
-- **Digital PDFs Only (No OCR):** PDF extraction via `unpdf` requires selectable text (max `5 MB`, max `20` pages). Scanned image-only PDFs return a clear error directing the user to manual entry.
+- **Scanned PDFs (local OCR, best effort):** Digital PDFs use `unpdf` (max `5 MB`, max `20` pages). Image-only PDFs go through local `tesseract.js` OCR (max `5` pages, hard `30s` deadline, concurrency and memory guards, workers always terminated, no external OCR service). OCR rows are always `UNVERIFIED` and carry confidence and page provenance. Low-confidence or ambiguous lines (for example `1O.6`) are never auto-corrected; they are listed for human review. OCR can misread superscripts such as `10^9/L`; such rows are held back, not guessed.
+- **Known limits:** OCR accuracy depends on scan quality; the `unpdf` text parse is not hard-timeboxed (bounded only by 5 MB / 20 pages); state is single-process in-memory; knowledge stays `PENDING_REVIEW`; no clinician review has been done.
+- **Checklists:** see `docs/DEPLOYMENT_CHECKLIST.md` and `docs/SECURITY.md`.
+- **Browser QA:** `npm run qa:browser` (Playwright, 390/768/1280 px, screenshots in `docs/qa-screenshots/`).
 - **Process-Local State:** Both `ReportSessionStore` and `ExplanationJobCache` are in-memory and **process-local**. Multi-instance horizontal scaling without sticky sessions or a shared external store (e.g., Redis) will not share sessions or retry deduplication across processes.
 
 ---

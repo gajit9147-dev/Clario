@@ -1,3 +1,4 @@
+/* global URL, console, fetch, setTimeout, process, document, window */
 // Real-browser QA: starts the dev servers, drives system Chrome through playwright-core,
 // and writes screenshots to docs/qa-screenshots. Run with: node qa/browser-qa.mjs
 import { spawn } from 'node:child_process';

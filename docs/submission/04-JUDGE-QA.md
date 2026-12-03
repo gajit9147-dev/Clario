@@ -51,7 +51,7 @@ Clario never silently approves uncertain extractions. Every extracted observatio
 
 ### 10. Does Clario support scanned PDFs or photos of lab reports (OCR)?
 
-No. Clario currently supports **digital-text PDFs only** via `unpdf`. Scanned image-only PDFs or phone photos will not yield text via OCR. Users can still enter or correct observations manually on the review screen.
+Partly. Scanned PDFs (up to 5 pages) are read with local `tesseract.js` OCR, with a 30s deadline. OCR output is always `UNVERIFIED`, low-confidence or ambiguous lines are flagged and never auto-corrected, and misread superscripts such as `10^9/L` are held back for review. Phone photos are not supported. Manual entry remains available.
 
 ### 11. How scalable is the current backend?
 

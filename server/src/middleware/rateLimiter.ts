@@ -45,29 +45,19 @@ export function createRateLimiter(options: RateLimiterOptions) {
     if (!knownClient && hitsByClient.size >= maxTrackedClients) {
       pruneExpiredClients(windowStart);
       if (hitsByClient.size >= maxTrackedClients) {
-        res.setHeader(
-          'Retry-After',
-          String(Math.max(1, Math.ceil(options.windowMs / 1000))),
-        );
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil(options.windowMs / 1000))));
         next(
-          new ServiceUnavailableError(
-            'Rate limiter is at client capacity; please retry shortly',
-          ),
+          new ServiceUnavailableError('Rate limiter is at client capacity; please retry shortly'),
         );
         return;
       }
     }
 
-    const recentHits = (hitsByClient.get(clientKey) ?? []).filter(
-      (ts) => ts > windowStart,
-    );
+    const recentHits = (hitsByClient.get(clientKey) ?? []).filter((ts) => ts > windowStart);
     if (recentHits.length >= options.maxRequests) {
       hitsByClient.set(clientKey, recentHits);
       const oldest = recentHits[0] ?? now;
-      const retryAfterSeconds = Math.max(
-        1,
-        Math.ceil((oldest + options.windowMs - now) / 1000),
-      );
+      const retryAfterSeconds = Math.max(1, Math.ceil((oldest + options.windowMs - now) / 1000));
       res.setHeader('Retry-After', String(retryAfterSeconds));
       next(
         new AppError({

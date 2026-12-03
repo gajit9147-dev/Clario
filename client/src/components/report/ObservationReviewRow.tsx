@@ -1,10 +1,11 @@
-import { useState, type ReactElement } from 'react';
-import { Check, Pencil, XCircle } from 'lucide-react';
+import { useId, useRef, useState, type ReactElement } from 'react';
+import { Check, CircleCheck, CircleDashed, Pencil, XCircle } from 'lucide-react';
 import type {
   ExtractedObservation,
   NormalizedObservation,
   VerificationStatus,
 } from '../../types/api';
+import { verificationLabel } from '../../utils/patientLabels';
 
 export interface ObservationReviewRowProps {
   readonly observation: ExtractedObservation;
@@ -29,6 +30,9 @@ export function ObservationReviewRow({
   onConfirmOrEdit,
 }: ObservationReviewRowProps): ReactElement {
   const [isEditing, setIsEditing] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const idBase = useId();
+  const editButtonRef = useRef<HTMLButtonElement>(null);
   const [testName, setTestName] = useState(observation.rawTestName);
   const [value, setValue] = useState(
     observation.rawValue !== null ? String(observation.rawValue) : '',
@@ -39,9 +43,31 @@ export function ObservationReviewRow({
   const isVerified =
     observation.verificationStatus === 'CONFIRMED' ||
     observation.verificationStatus === 'CORRECTED';
+  const statusLabel = verificationLabel(observation.verificationStatus);
+  const StatusIcon =
+    statusLabel.tone === 'verified'
+      ? CircleCheck
+      : statusLabel.tone === 'excluded'
+        ? XCircle
+        : CircleDashed;
+
+  async function applyStatus(
+    patch: Parameters<ObservationReviewRowProps['onConfirmOrEdit']>[1],
+  ): Promise<boolean> {
+    const succeeded = await onConfirmOrEdit(observation.id, patch);
+    setAnnouncement(
+      succeeded
+        ? `${observation.rawTestName} ${verificationLabel(patch.verificationStatus).announcement}.`
+        : `${observation.rawTestName} could not be saved. Please try again.`,
+    );
+    return succeeded;
+  }
 
   return (
     <div className="rounded-xl border border-[#D7F0E2] bg-white p-4 shadow-2xs">
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -55,7 +81,7 @@ export function ObservationReviewRow({
                 </span>
               )}
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 isVerified
                   ? 'bg-[#D7F0E2] text-[#236B4D]'
                   : observation.verificationStatus === 'REJECTED'
@@ -63,7 +89,8 @@ export function ObservationReviewRow({
                     : 'bg-amber-100 text-amber-900'
               }`}
             >
-              {observation.verificationStatus}
+              <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{statusLabel.text}</span>
             </span>
           </div>
           {!isVerified && observation.verificationStatus !== 'REJECTED' && (
@@ -121,17 +148,20 @@ export function ObservationReviewRow({
             <button
               type="button"
               disabled={isBusy}
+              aria-label={`Confirm ${observation.rawTestName} value`}
               onClick={() => {
-                void onConfirmOrEdit(observation.id, { verificationStatus: 'CONFIRMED' });
+                void applyStatus({ verificationStatus: 'CONFIRMED' });
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#236B4D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1B543C] disabled:opacity-50"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#236B4D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1B543C] disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Confirm</span>
             </button>
             <button
+              ref={editButtonRef}
               type="button"
               disabled={isBusy}
+              aria-label={`Edit ${observation.rawTestName} value`}
               onClick={() => {
                 setTestName(observation.rawTestName);
                 setValue(observation.rawValue !== null ? String(observation.rawValue) : '');
@@ -139,7 +169,7 @@ export function ObservationReviewRow({
                 setRange(observation.rawReferenceRange ?? '');
                 setIsEditing(true);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#CBD8D1] bg-white px-3 py-1.5 text-xs font-semibold text-[#17251F] transition hover:bg-[#F8FAF8] disabled:opacity-50"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#CBD8D1] bg-white px-3 py-1.5 text-xs font-semibold text-[#17251F] transition hover:bg-[#F8FAF8] disabled:opacity-50"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Edit</span>
@@ -147,10 +177,11 @@ export function ObservationReviewRow({
             <button
               type="button"
               disabled={isBusy}
+              aria-label={`Exclude ${observation.rawTestName} from the analysis`}
               onClick={() => {
-                void onConfirmOrEdit(observation.id, { verificationStatus: 'REJECTED' });
+                void applyStatus({ verificationStatus: 'REJECTED' });
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Exclude</span>
@@ -161,10 +192,11 @@ export function ObservationReviewRow({
 
       {isEditing && (
         <form
+          aria-label={`Edit ${observation.rawTestName}`}
           className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E6EFEA] pt-4 sm:grid-cols-2 lg:grid-cols-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void onConfirmOrEdit(observation.id, {
+            void applyStatus({
               rawTestName: testName.trim(),
               rawValue: value.trim(),
               rawUnit: unit.trim().length > 0 ? unit.trim() : null,
@@ -173,15 +205,22 @@ export function ObservationReviewRow({
             }).then((succeeded) => {
               if (succeeded) {
                 setIsEditing(false);
+                // The Edit button is mounted again after this render; return keyboard focus to it.
+                setTimeout(() => editButtonRef.current?.focus(), 0);
               }
             });
           }}
         >
           <div>
-            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Test Name</span>
+            <label
+              htmlFor={`${idBase}-name`}
+              className="mb-1 block text-xs font-medium text-[#3C5247]"
+            >
+              Test Name
+            </label>
             <input
+              id={`${idBase}-name`}
               type="text"
-              aria-label={`Edit test name for ${observation.rawTestName}`}
               value={testName}
               onChange={(e) => {
                 setTestName(e.target.value);
@@ -190,10 +229,16 @@ export function ObservationReviewRow({
             />
           </div>
           <div>
-            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Value</span>
+            <label
+              htmlFor={`${idBase}-value`}
+              className="mb-1 block text-xs font-medium text-[#3C5247]"
+            >
+              Value
+            </label>
             <input
+              id={`${idBase}-value`}
               type="text"
-              aria-label={`Edit result value for ${observation.rawTestName}`}
+              autoFocus
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
@@ -202,10 +247,15 @@ export function ObservationReviewRow({
             />
           </div>
           <div>
-            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Unit</span>
+            <label
+              htmlFor={`${idBase}-unit`}
+              className="mb-1 block text-xs font-medium text-[#3C5247]"
+            >
+              Unit
+            </label>
             <input
+              id={`${idBase}-unit`}
               type="text"
-              aria-label={`Edit unit for ${observation.rawTestName}`}
               value={unit}
               onChange={(e) => {
                 setUnit(e.target.value);
@@ -215,10 +265,15 @@ export function ObservationReviewRow({
             />
           </div>
           <div>
-            <span className="mb-1 block text-xs font-medium text-[#3C5247]">Reference Range</span>
+            <label
+              htmlFor={`${idBase}-range`}
+              className="mb-1 block text-xs font-medium text-[#3C5247]"
+            >
+              Reference Range
+            </label>
             <input
+              id={`${idBase}-range`}
               type="text"
-              aria-label={`Edit reference range for ${observation.rawTestName}`}
               value={range}
               onChange={(e) => {
                 setRange(e.target.value);

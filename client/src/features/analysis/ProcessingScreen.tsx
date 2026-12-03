@@ -29,12 +29,10 @@ export function ProcessingScreen({
 }: ProcessingScreenProps): ReactElement {
   const isFailed = stage === 'FAILED';
   const activeIndex = STAGE_LABELS.findIndex((item) => item.key === stage);
+  const currentLabel = STAGE_LABELS[activeIndex]?.label;
 
   return (
-    <section
-      aria-live="polite"
-      className="mx-auto max-w-2xl space-y-6 rounded-3xl border border-[#D7F0E2] bg-white p-6 shadow-xs sm:p-8"
-    >
+    <section className="mx-auto max-w-2xl space-y-6 rounded-3xl border border-[#D7F0E2] bg-white p-6 shadow-xs sm:p-8">
       <div className="flex items-center gap-3">
         {!isFailed && (
           <Loader2 className="h-6 w-6 animate-spin text-[#236B4D]" aria-hidden="true" />
@@ -51,6 +49,14 @@ export function ProcessingScreen({
         </div>
       </div>
 
+      <p role="status" aria-live="polite" className="sr-only">
+        {isFailed
+          ? 'Processing stopped. Choose Retry Processing or Return to Home.'
+          : currentLabel !== undefined
+            ? `Step ${String(activeIndex + 1)} of ${String(STAGE_LABELS.length)}: ${currentLabel}`
+            : ''}
+      </p>
+
       <ol className="space-y-3" aria-label="Backend processing steps">
         {STAGE_LABELS.map((item, idx) => {
           const isCurrent = item.key === stage;
@@ -58,6 +64,7 @@ export function ProcessingScreen({
           return (
             <li
               key={item.key}
+              aria-current={isCurrent ? 'step' : undefined}
               className={`flex items-center gap-3 rounded-xl border p-3.5 text-sm ${
                 isCurrent
                   ? 'border-[#236B4D] bg-[#D7F0E2]/40 font-semibold text-[#17251F]'
@@ -77,6 +84,9 @@ export function ProcessingScreen({
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-300" />
               )}
               <span>{item.label}</span>
+              <span className="sr-only">
+                {isComplete ? ' (done)' : isCurrent ? ' (in progress)' : ' (waiting)'}
+              </span>
             </li>
           );
         })}

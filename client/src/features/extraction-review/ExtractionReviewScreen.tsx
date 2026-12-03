@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { AlertBanner } from '../../components/common/AlertBanner';
 import { ObservationReviewRow } from '../../components/report/ObservationReviewRow';
@@ -62,9 +62,31 @@ export function ExtractionReviewScreen({
     rawReferenceRange: '',
   });
   const [draftError, setDraftError] = useState<string | null>(null);
+  const [confirmingProceed, setConfirmingProceed] = useState(false);
+  const addId = useId();
+  const proceedGuardRef = useRef<HTMLDivElement>(null);
 
   const normalizedById = new Map(normalized.map((item) => [item.observationId, item]));
   const unverifiedCount = observations.filter((o) => o.verificationStatus === 'UNVERIFIED').length;
+  const excludedCount = observations.filter((o) => o.verificationStatus === 'REJECTED').length;
+  const checkedCount = observations.length - unverifiedCount;
+  const usableCount = observations.length - unverifiedCount - excludedCount;
+
+  function proceedNow(): void {
+    setConfirmingProceed(false);
+    void onProceedToAnalysis();
+  }
+
+  function handleProceed(): void {
+    if (unverifiedCount > 0) {
+      // Values the patient has not checked stay "Not Assessed". Say so before continuing, so that
+      // nobody discovers it only on the results page.
+      setConfirmingProceed(true);
+      setTimeout(() => proceedGuardRef.current?.querySelector('button')?.focus(), 0);
+      return;
+    }
+    proceedNow();
+  }
 
   async function handleAddSubmit(event: SyntheticEvent): Promise<void> {
     event.preventDefault();
@@ -101,6 +123,20 @@ export function ExtractionReviewScreen({
           <strong>Not Assessed</strong> for your safety.
         </p>
       </div>
+
+      {observations.length > 0 && (
+        <p
+          role="status"
+          className="rounded-xl bg-[#F8FAF8] px-4 py-3 text-sm font-semibold text-[#17251F]"
+        >
+          {String(checkedCount)} of {String(observations.length)} values checked by you.{' '}
+          <span className="font-normal text-[#3C5247]">
+            {unverifiedCount > 0
+              ? `${String(unverifiedCount)} not checked yet will not be compared to the lab range.`
+              : `${String(usableCount)} will be compared to your lab's range.`}
+          </span>
+        </p>
+      )}
 
       {warnings.length > 0 && (
         <AlertBanner variant="warning" title="Extraction Notice">
@@ -141,9 +177,9 @@ export function ExtractionReviewScreen({
 
       {unverifiedCount > 0 && (
         <AlertBanner variant="info" title="Confirmation Required">
-          {String(unverifiedCount)} observation(s) are currently <code>UNVERIFIED</code>. Click{' '}
-          <strong>Confirm</strong> or <strong>Edit</strong> on rows you have verified against your
-          lab report.
+          {String(unverifiedCount)} value(s) are not checked yet. Compare each one with your lab
+          report, then choose <strong>Confirm</strong> if it matches or <strong>Edit</strong> to
+          correct it.
         </AlertBanner>
       )}
 
@@ -171,16 +207,21 @@ export function ExtractionReviewScreen({
             Add Missing CBC Observation
           </h2>
           {draftError !== null && (
-            <p className="text-xs font-medium text-rose-700" role="alert">
+            <p className="text-sm font-medium text-rose-800" role="alert">
               {draftError}
             </p>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Test Name *</span>
+              <label
+                htmlFor={`${addId}-name`}
+                className="mb-1 block text-xs font-medium text-[#3C5247]"
+              >
+                Test Name *
+              </label>
               <input
                 type="text"
-                aria-label="New test name"
+                id={`${addId}-name`}
                 placeholder="Test name (e.g., MCV)"
                 value={draft.rawTestName}
                 onChange={(e) => {
@@ -190,10 +231,15 @@ export function ExtractionReviewScreen({
               />
             </div>
             <div>
-              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Value *</span>
+              <label
+                htmlFor={`${addId}-value`}
+                className="mb-1 block text-xs font-medium text-[#3C5247]"
+              >
+                Value *
+              </label>
               <input
                 type="text"
-                aria-label="New value"
+                id={`${addId}-value`}
                 placeholder="Value (e.g., 90)"
                 value={draft.rawValue}
                 onChange={(e) => {
@@ -203,10 +249,15 @@ export function ExtractionReviewScreen({
               />
             </div>
             <div>
-              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Unit</span>
+              <label
+                htmlFor={`${addId}-unit`}
+                className="mb-1 block text-xs font-medium text-[#3C5247]"
+              >
+                Unit
+              </label>
               <input
                 type="text"
-                aria-label="New unit"
+                id={`${addId}-unit`}
                 placeholder="Unit (e.g., fL)"
                 value={draft.rawUnit}
                 onChange={(e) => {
@@ -216,10 +267,15 @@ export function ExtractionReviewScreen({
               />
             </div>
             <div>
-              <span className="mb-1 block text-xs font-medium text-[#3C5247]">Reference Range</span>
+              <label
+                htmlFor={`${addId}-range`}
+                className="mb-1 block text-xs font-medium text-[#3C5247]"
+              >
+                Reference Range
+              </label>
               <input
                 type="text"
-                aria-label="New reference range"
+                id={`${addId}-range`}
                 placeholder="Range (e.g., 80 - 100)"
                 value={draft.rawReferenceRange}
                 onChange={(e) => {
@@ -263,13 +319,53 @@ export function ExtractionReviewScreen({
         </button>
       )}
 
+      {confirmingProceed && unverifiedCount > 0 && (
+        <div
+          ref={proceedGuardRef}
+          role="alertdialog"
+          aria-labelledby={`${addId}-guard-title`}
+          aria-describedby={`${addId}-guard-text`}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setConfirmingProceed(false);
+            }
+          }}
+          className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+        >
+          <p id={`${addId}-guard-title`} className="font-semibold">
+            Continue without checking {String(unverifiedCount)} value(s)?
+          </p>
+          <p id={`${addId}-guard-text`}>
+            Values you have not checked will show as Not Assessed and will not be compared to the
+            lab range. Clario never treats unchecked text as correct.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmingProceed(false);
+              }}
+              className="min-h-9 rounded-lg bg-[#236B4D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B543C]"
+            >
+              Go back and check values
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={proceedNow}
+              className="min-h-9 rounded-lg border border-[#CBD8D1] bg-white px-3.5 py-2 text-xs font-semibold text-[#17251F] disabled:opacity-50"
+            >
+              Continue anyway
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex justify-end border-t border-[#E8F1EC] pt-4">
         <button
           type="button"
           disabled={isBusy || observations.length === 0}
-          onClick={() => {
-            void onProceedToAnalysis();
-          }}
+          onClick={handleProceed}
           className="inline-flex items-center gap-2 rounded-xl bg-[#236B4D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1B543C] disabled:opacity-50"
         >
           <span>Run Analysis & Explanations</span>

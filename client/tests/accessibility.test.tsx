@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { ExtractionReviewScreen } from '../src/features/extraction-review/ExtractionReviewScreen';
@@ -103,8 +103,10 @@ describe('Accessibility: forms and controls', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: /Extracted values to review/i }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Edit/i }));
-    expect(screen.getByLabelText('Edit result value for Hemoglobin')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Hemoglobin value' }));
+    const form = screen.getByRole('form', { name: 'Edit Hemoglobin' });
+    expect(within(form).getByLabelText('Value')).toBeTruthy();
+    expect(within(form).getByLabelText('Reference Range')).toBeTruthy();
   });
 });
 

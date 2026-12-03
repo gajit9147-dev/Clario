@@ -1,9 +1,11 @@
-import type { VerificationStatus } from '../extraction/index.js';
+import type { ObservationProvenance, VerificationStatus } from '../extraction/index.js';
 
 export type ComparisonStatus = 'BELOW_RANGE' | 'WITHIN_RANGE' | 'ABOVE_RANGE' | 'NOT_ASSESSED';
 
 export type RangeKind =
   'BOUNDED' | 'LESS_THAN' | 'LESS_THAN_OR_EQUAL' | 'GREATER_THAN' | 'GREATER_THAN_OR_EQUAL';
+
+export type ValueSourceKind = 'USER_ENTERED' | 'PDF_TEXT_EXTRACTED' | 'OCR_EXTRACTED' | 'UNKNOWN';
 
 export interface ParsedRangeBounds {
   readonly kind: RangeKind;
@@ -22,6 +24,7 @@ export interface AnalysisObservationInput {
   readonly rawReferenceRange: string | null;
   readonly rawReferenceRangeUnit?: string | null;
   readonly verificationStatus: VerificationStatus;
+  readonly provenance?: ObservationProvenance;
 }
 
 export interface AnalysisResult {
@@ -37,4 +40,6 @@ export interface AnalysisResult {
   readonly comparisonStatus: ComparisonStatus;
   readonly assessmentReason: string;
   readonly verificationStatus: VerificationStatus;
+  readonly valueSource: ValueSourceKind;
+  readonly valueSourceLabel: string;
 }

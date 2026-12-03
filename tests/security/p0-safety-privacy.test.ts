@@ -97,6 +97,8 @@ function makeAnalysis(status: AnalysisResult['comparisonStatus']): AnalysisResul
     comparisonStatus: status,
     assessmentReason: `Deterministic assessment for ${status}`,
     verificationStatus: 'CONFIRMED',
+    valueSource: 'USER_ENTERED',
+    valueSourceLabel: 'Entered by you.',
   };
 }
 

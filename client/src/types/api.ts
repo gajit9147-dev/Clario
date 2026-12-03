@@ -97,10 +97,10 @@ export const analysisResultSchema = z.object({
   comparisonStatus: comparisonStatusSchema,
   assessmentReason: z.string(),
   verificationStatus: verificationStatusSchema,
-  valueSource: z
-    .enum(['USER_ENTERED', 'PDF_TEXT_EXTRACTED', 'OCR_EXTRACTED', 'UNKNOWN'])
-    .optional(),
-  valueSourceLabel: z.string().optional(),
+  valueSource: z.optional(
+    z.enum(['USER_ENTERED', 'PDF_TEXT_EXTRACTED', 'OCR_EXTRACTED', 'UNKNOWN']),
+  ),
+  valueSourceLabel: z.optional(z.string()),
 });
 export type AnalysisResult = z.infer<typeof analysisResultSchema>;
 
@@ -120,9 +120,9 @@ export const groundedExplanationSchema = z.object({
   measurementMeaning: z.string(),
   comparisonStatus: comparisonStatusSchema,
   comparisonExplanation: z.string(),
-  labResultStatement: z.string().optional(),
-  interpretationNotice: z.string().optional(),
-  professionalReviewNotice: z.string().optional(),
+  labResultStatement: z.optional(z.string()),
+  interpretationNotice: z.optional(z.string()),
+  professionalReviewNotice: z.optional(z.string()),
   limitations: z.array(z.string()),
   doctorQuestions: z.array(z.string()),
   chunkIds: z.array(z.string()),

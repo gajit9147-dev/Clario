@@ -103,6 +103,31 @@ describe('nginx config', () => {
     expect(httpsBlock).not.toMatch(/add_header Strict[^\n]*(includeSubDomains|preload)/);
   });
 
+  it('sends security headers with the static app and keeps HSTS in that location', () => {
+    if (httpsBlock === undefined) {
+      throw new Error('HTTPS server block not found');
+    }
+    const staticLocation = httpsBlock.slice(httpsBlock.indexOf('location / {'));
+    for (const header of [
+      'Strict-Transport-Security',
+      'X-Content-Type-Options "nosniff"',
+      'X-Frame-Options "DENY"',
+      'Referrer-Policy',
+      'Content-Security-Policy',
+    ]) {
+      expect(staticLocation).toContain(`add_header ${header}`.replace(/ "nosniff"| "DENY"/, ''));
+    }
+    expect(staticLocation).toContain("frame-ancestors 'none'");
+    expect(staticLocation).toContain("object-src 'none'");
+    expect(httpsBlock).toContain('server_tokens off;');
+    // The API location must not duplicate headers Helmet already sets.
+    const apiLocation = httpsBlock.slice(
+      httpsBlock.indexOf('location /api/ {'),
+      httpsBlock.indexOf('location / {'),
+    );
+    expect(apiLocation).not.toContain('add_header');
+  });
+
   it('is compatible with Ubuntu 24.04 nginx 1.24 (no standalone "http2 on;", which needs 1.25.1+)', () => {
     for (const f of ['nginx-clario.conf', 'nginx-bootstrap.conf']) {
       expect(read(f)).not.toMatch(/^\s*http2\s+(on|off)\s*;/m);

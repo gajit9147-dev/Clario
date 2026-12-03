@@ -104,6 +104,14 @@ export function createApp(options: CreateAppOptions): Express {
 
   app.use(express.json({ limit: '100kb' }));
 
+  // Responses carry medical report values and session data: never let browsers or shared
+  // caches keep them.
+  app.use('/api/v1', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
+
   app.use(
     '/api/v1',
     createApiRouter({

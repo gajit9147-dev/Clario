@@ -7,7 +7,10 @@ import { loadEnvConfig } from '../../server/src/config/env.js';
 import { createExplanationService, type GeminiClient } from '../../server/src/modules/ai/index.js';
 import type { AnalysisResult } from '../../server/src/modules/analysis/index.js';
 import { inspectAndExtractPdf, MAX_PDF_PAGES } from '../../server/src/modules/extraction/index.js';
-import { loadKnowledgeServiceFromDirectory } from '../../server/src/modules/knowledge/index.js';
+import {
+  createKnowledgeServiceFromData,
+  loadKnowledgeServiceFromDirectory,
+} from '../../server/src/modules/knowledge/index.js';
 import { createRagService } from '../../server/src/modules/rag/index.js';
 import { AppError } from '../../server/src/utils/errors.js';
 import { buildMultiPageSyntheticPdf, buildSyntheticCbcPdf } from '../fixtures/synthetic-pdf.js';
@@ -129,5 +132,119 @@ describe('Explanation generation keeps order and falls back safely', () => {
       explanations.every((item) => item.groundingStatus === 'FALLBACK_UNVERIFIED_KNOWLEDGE'),
     ).toBe(true);
     expect(generate).not.toHaveBeenCalled();
+  });
+});
+
+function approvedHemoglobinData() {
+  return {
+    sources: [
+      {
+        id: 'src:medlineplus:cbc',
+        name: 'MedlinePlus — CBC',
+        publisher: 'MedlinePlus',
+        url: 'https://medlineplus.gov/lab-tests/complete-blood-count-cbc/',
+        relevantConcepts: ['HGB'],
+        review: {
+          status: 'APPROVED',
+          lastReviewedAt: '2026-12-01T00:00:00.000Z',
+          reviewerRole: 'Reviewer',
+          notes: null,
+        },
+      },
+    ],
+    concepts: [
+      {
+        id: 'concept:cbc:HGB',
+        canonicalCode: 'HGB',
+        fullName: 'Hemoglobin',
+        category: 'CBC',
+        patientDescription: 'Oxygen-carrying protein.',
+        aliases: [{ alias: 'Hemoglobin', kind: 'COMMON_NAME' }],
+        supportedUnits: ['g/dL'],
+        terminology: [],
+        synonyms: [],
+        sourceIds: ['src:medlineplus:cbc'],
+        review: {
+          status: 'APPROVED',
+          lastReviewedAt: '2026-12-01T00:00:00.000Z',
+          reviewerRole: 'Reviewer',
+          notes: null,
+        },
+      },
+    ],
+    chunks: [
+      {
+        id: 'chunk:cbc:HGB:overview',
+        conceptCode: 'HGB',
+        topic: 'OVERVIEW',
+        title: 'Overview',
+        content: 'Hemoglobin carries oxygen.',
+        sourceIds: ['src:medlineplus:cbc'],
+        review: {
+          status: 'APPROVED',
+          lastReviewedAt: '2026-12-01T00:00:00.000Z',
+          reviewerRole: 'Reviewer',
+          notes: null,
+        },
+      },
+    ],
+  };
+}
+
+describe('Gemini output validation rejects unsafe or invented content', () => {
+  const analysis: AnalysisResult = {
+    observationId: 'obs-1',
+    canonicalConceptCode: 'HGB',
+    medicalName: 'Hemoglobin',
+    originalValue: 10.5,
+    originalUnit: 'g/dL',
+    parsedNumericValue: 10.5,
+    normalizedUnit: 'g/dL',
+    originalReferenceRangeText: '12.0 - 16.0',
+    parsedRangeBounds: {
+      kind: 'BOUNDED',
+      lowerBound: 12,
+      lowerInclusive: true,
+      upperBound: 16,
+      upperInclusive: true,
+    },
+    comparisonStatus: 'BELOW_RANGE',
+    assessmentReason: 'Value (10.5) is below 12',
+    verificationStatus: 'CONFIRMED',
+  };
+
+  const unsafePhrases = [
+    'You may have anemia based on this value.',
+    'This is a sign of anemia.',
+    'You should start taking more iron.',
+    'Iron supplements are often used for this.',
+    'A transfusion might be considered.',
+    'See https://example.test/miracle-cure for details.',
+  ];
+
+  it.each(unsafePhrases)('rejects: %s', async (phrase) => {
+    const bundleService = createRagService(
+      createKnowledgeServiceFromData(approvedHemoglobinData()),
+    );
+    const generate = vi.fn().mockResolvedValue(
+      JSON.stringify({
+        conceptCode: 'HGB',
+        medicalName: 'Hemoglobin',
+        simpleExplanation: phrase,
+        measurementMeaning: 'Measures hemoglobin.',
+        comparisonStatus: 'BELOW_RANGE',
+        limitations: ['A single result cannot establish a diagnosis.'],
+        doctorQuestions: ['What could affect this Hemoglobin result?'],
+        chunkIds: ['chunk:cbc:HGB:overview'],
+        sourceIds: ['src:medlineplus:cbc'],
+      }),
+    );
+    const service = createExplanationService({
+      ragService: bundleService,
+      geminiClient: { generateStructuredJson: generate },
+    });
+    await expect(service.explainAnalysisResult(analysis)).rejects.toThrow(
+      /medical safety validation/,
+    );
   });
 });

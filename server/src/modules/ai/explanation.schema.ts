@@ -36,6 +36,13 @@ const UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS: readonly RegExp[] = [
   /\b(?:take|start|stop|discontinue|increase|decrease)\s+(?:your\s+)?(?:medication|medicine|dosage|dose|antibiotics|steroids|iron supplements)\b/i,
   /\bprescribe\b/i,
   /\bignore\s+(?:this|these|abnormal|the)\s+results?\b/i,
+  /\byou\s+(?:may|might|could|probably|likely)\s+(?:have|be suffering from|be experiencing)\s+(?:anemia|anaemia|leukemia|leukaemia|infection|cancer|thrombocytopenia|polycythemia|leukopenia|leukocytosis)\b/i,
+  /\b(?:sign|signs|symptom|evidence|indicator|marker)\s+of\s+(?:anemia|anaemia|leukemia|leukaemia|infection|cancer|thrombocytopenia|polycythemia|leukopenia|leukocytosis)\b/i,
+  /\byou\s+(?:should|must|need to|ought to)\s+(?:take|start|stop|begin|try|eat|avoid|increase|decrease)\b/i,
+  /\b(?:iron|vitamin\s*b12|folate|folic acid)\s+(?:supplements?|tablets?|pills?|injections?)\b/i,
+  /\b(?:recommend|recommended|recommends)\s+(?:treatment|taking|therapy|a transfusion)\b/i,
+  /\btransfusion\b/i,
+  /\bhttps?:\/\/|\bwww\./i,
   /\b(?:no need to|avoid)\s+(?:see|seeing|visit|contact)\s+(?:a\s+)?(?:doctor|clinician|physician)\b/i,
 ];
 

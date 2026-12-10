@@ -67,6 +67,22 @@ export function createReportsController(deps: {
 }) {
   const jobCache = deps.explanationJobCache ?? createProcessLocalExplanationJobCache();
 
+  function withSessionHandling(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    handler: (sessionId: string, token: string) => void | Promise<void>,
+  ): void {
+    const sessionId = readSessionParam(req, res);
+    Promise.resolve()
+      .then(() => handler(sessionId, readSessionAccessToken(req)))
+      .catch((err: unknown) => {
+        forwardSessionError(err, next, () => {
+          jobCache.invalidate(sessionId);
+        });
+      });
+  }
+
   return {
     createSession: (req: Request, res: Response): void => {
       const validated = getValidated<unknown, { observations: ExtractedObservationInput[] }>(res);
@@ -173,38 +189,24 @@ export function createReportsController(deps: {
     },
 
     getSession: (req: Request, res: Response, next: NextFunction): void => {
-      const sessionId = readSessionParam(req, res);
-      try {
-        const token = readSessionAccessToken(req);
+      withSessionHandling(req, res, next, (sessionId, token) => {
         const session = deps.sessionStore.getSession(sessionId, token);
         sendSuccess(res, 200, session);
-      } catch (err) {
-        forwardSessionError(err, next, () => {
-          jobCache.invalidate(sessionId);
-        });
-      }
+      });
     },
 
     deleteSession: (req: Request, res: Response, next: NextFunction): void => {
-      const sessionId = readSessionParam(req, res);
-      try {
-        const token = readSessionAccessToken(req);
+      withSessionHandling(req, res, next, (sessionId, token) => {
         deps.sessionStore.deleteSession(sessionId, token);
         jobCache.invalidate(sessionId);
         sendSuccess(res, 200, { deleted: true, sessionId });
-      } catch (err) {
-        forwardSessionError(err, next, () => {
-          jobCache.invalidate(sessionId);
-        });
-      }
+      });
     },
 
     addManualObservation: (req: Request, res: Response, next: NextFunction): void => {
-      const sessionId = readSessionParam(req, res);
-      try {
+      withSessionHandling(req, res, next, (sessionId, token) => {
         const validated = getValidated<{ sessionId: string }, ExtractedObservationInput>(res);
         const observationInput = validated?.body ?? (req.body as ExtractedObservationInput);
-        const token = readSessionAccessToken(req);
 
         const updated = deps.sessionStore.addObservation(sessionId, token, {
           ...observationInput,
@@ -216,16 +218,11 @@ export function createReportsController(deps: {
           ...updated,
           normalized,
         });
-      } catch (err) {
-        forwardSessionError(err, next, () => {
-          jobCache.invalidate(sessionId);
-        });
-      }
+      });
     },
 
     confirmObservation: (req: Request, res: Response, next: NextFunction): void => {
-      const sessionId = readSessionParam(req, res);
-      try {
+      withSessionHandling(req, res, next, (sessionId, token) => {
         const validated = getValidated<
           { sessionId: string; observationId: string },
           ObservationConfirmationPatch
@@ -234,7 +231,6 @@ export function createReportsController(deps: {
           validated?.params?.observationId ??
           (typeof req.params['observationId'] === 'string' ? req.params['observationId'] : '');
         const patch = validated?.body ?? (req.body as ObservationConfirmationPatch);
-        const token = readSessionAccessToken(req);
 
         const updated = deps.sessionStore.confirmObservation(
           sessionId,
@@ -248,17 +244,11 @@ export function createReportsController(deps: {
           ...updated,
           normalized,
         });
-      } catch (err) {
-        forwardSessionError(err, next, () => {
-          jobCache.invalidate(sessionId);
-        });
-      }
+      });
     },
 
     getNormalizedObservations: (req: Request, res: Response, next: NextFunction): void => {
-      const sessionId = readSessionParam(req, res);
-      try {
-        const token = readSessionAccessToken(req);
+      withSessionHandling(req, res, next, (sessionId, token) => {
         const session = deps.sessionStore.getSession(sessionId, token);
         const normalized = deps.normalizationService.normalizeObservations(session.observations);
 
@@ -266,17 +256,11 @@ export function createReportsController(deps: {
           sessionId: session.sessionId,
           normalized,
         });
-      } catch (err) {
-        forwardSessionError(err, next, () => {
-          jobCache.invalidate(sessionId);
-        });
-      }
+      });
     },
 
     analyzeSession: (req: Request, res: Response, next: NextFunction): void => {
-      const sessionId = readSessionParam(req, res);
-      try {
-        const token = readSessionAccessToken(req);
+      withSessionHandling(req, res, next, (sessionId, token) => {
         const session = deps.sessionStore.getSession(sessionId, token);
         const results = deps.analysisService.analyzeObservations(session.observations);
 
@@ -284,18 +268,11 @@ export function createReportsController(deps: {
           sessionId: session.sessionId,
           results,
         });
-      } catch (err) {
-        forwardSessionError(err, next, () => {
-          jobCache.invalidate(sessionId);
-        });
-      }
+      });
     },
 
-    explainSession: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-      const sessionId = readSessionParam(req, res);
-      const token = readSessionAccessToken(req);
-
-      try {
+    explainSession: (req: Request, res: Response, next: NextFunction): void => {
+      withSessionHandling(req, res, next, async (sessionId, token) => {
         for (let attempt = 0; attempt < MAX_EXPLANATION_SNAPSHOT_ATTEMPTS; attempt += 1) {
           const snapshotSession = deps.sessionStore.getSession(sessionId, token);
           const targetFingerprint = buildObservationsFingerprint(snapshotSession.observations);
@@ -337,11 +314,7 @@ export function createReportsController(deps: {
         throw new ConflictError(
           'Session observations were modified concurrently while explanations were generating; please retry after completing edits.',
         );
-      } catch (err) {
-        forwardSessionError(err, next, () => {
-          jobCache.invalidate(sessionId);
-        });
-      }
+      });
     },
   };
 }

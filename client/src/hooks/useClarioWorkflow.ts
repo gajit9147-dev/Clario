@@ -315,16 +315,13 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
     [apiClient, executeAnalysisAndExplanations],
   );
 
-  const confirmOrEditObservation = useCallback(
+  /** Runs a session-scoped observation mutation with shared concurrency and expiry handling. */
+  const runSessionMutation = useCallback(
     async (
-      observationId: string,
-      patch: {
-        rawTestName?: string;
-        rawValue?: string | number | null;
-        rawUnit?: string | null;
-        rawReferenceRange?: string | null;
-        verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
-      },
+      mutate: (credentials: SessionCredentials) => Promise<{
+        observations: readonly ExtractedObservation[];
+        normalized: readonly NormalizedObservation[];
+      }>,
     ): Promise<boolean> => {
       if (state.credentials === null || inFlightActionRef.current) {
         return false;
@@ -333,7 +330,7 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
       inFlightActionRef.current = true;
       setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
       try {
-        const updated = await apiClient.confirmObservation(state.credentials, observationId, patch);
+        const updated = await mutate(state.credentials);
         setState((prev) => ({
           ...prev,
           observations: updated.observations,
@@ -357,43 +354,30 @@ export function useClarioWorkflow(apiClient: ClarioApiClient = createClarioApiCl
         inFlightActionRef.current = false;
       }
     },
-    [apiClient, state.credentials],
+    [state.credentials],
+  );
+
+  const confirmOrEditObservation = useCallback(
+    (
+      observationId: string,
+      patch: {
+        rawTestName?: string;
+        rawValue?: string | number | null;
+        rawUnit?: string | null;
+        rawReferenceRange?: string | null;
+        verificationStatus: Exclude<VerificationStatus, 'UNVERIFIED'>;
+      },
+    ): Promise<boolean> =>
+      runSessionMutation((credentials) =>
+        apiClient.confirmObservation(credentials, observationId, patch),
+      ),
+    [apiClient, runSessionMutation],
   );
 
   const addObservationToSession = useCallback(
-    async (row: ObservationDraftInput): Promise<boolean> => {
-      if (state.credentials === null || inFlightActionRef.current) {
-        return false;
-      }
-
-      inFlightActionRef.current = true;
-      setState((prev) => ({ ...prev, isBusy: true, errorMessage: null }));
-      try {
-        const updated = await apiClient.addManualObservation(state.credentials, row);
-        setState((prev) => ({
-          ...prev,
-          observations: updated.observations,
-          normalized: updated.normalized,
-          analysisCompletedForSession: false,
-          isBusy: false,
-        }));
-        return true;
-      } catch (err) {
-        const { message, expired } = toFriendlyError(err);
-        setState((prev) => ({
-          ...prev,
-          errorMessage: message,
-          sessionExpiredNotice: expired ? message : prev.sessionExpiredNotice,
-          credentials: expired ? null : prev.credentials,
-          analysisCompletedForSession: false,
-          isBusy: false,
-        }));
-        return false;
-      } finally {
-        inFlightActionRef.current = false;
-      }
-    },
-    [apiClient, state.credentials],
+    (row: ObservationDraftInput): Promise<boolean> =>
+      runSessionMutation((credentials) => apiClient.addManualObservation(credentials, row)),
+    [apiClient, runSessionMutation],
   );
 
   const processReviewedSession = useCallback(async () => {

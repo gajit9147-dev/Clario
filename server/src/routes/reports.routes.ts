@@ -104,9 +104,7 @@ export function createReportsRouter(deps: {
     '/sessions/:sessionId/explanations',
     deps.explanationRateLimiter,
     validateRequest({ params: sessionParamsSchema }),
-    (req, res, next) => {
-      void controller.explainSession(req, res, next);
-    },
+    controller.explainSession,
   );
 
   return router;

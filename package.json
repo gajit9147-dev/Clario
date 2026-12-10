@@ -2,7 +2,7 @@
   "name": "clario",
   "version": "0.1.0",
   "private": true,
-  "description": "Clario \u2014 Medical reports, made understandable.",
+  "description": "Clario — Medical reports, made understandable.",
   "workspaces": [
     "client",
     "server"
@@ -17,7 +17,9 @@
     "format:check": "prettier --check .",
     "typecheck": "npm --workspace=server run typecheck && npm --workspace=client run typecheck && tsc --noEmit -p tests",
     "test": "vitest run",
-    "qa:browser": "node qa/browser-qa.mjs"
+    "qa:browser": "node qa/browser-qa.mjs",
+    "bench:pdf": "node bench/pdf.bench.mjs",
+    "qa:a11y": "node qa/a11y-audit.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
@@ -25,6 +27,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.13.9",
     "@types/supertest": "^6.0.2",
+    "axe-core": "^4.14.1",
     "concurrently": "^9.1.2",
     "eslint": "^9.21.0",
     "eslint-config-prettier": "^10.0.1",

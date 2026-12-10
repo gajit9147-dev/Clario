@@ -121,6 +121,8 @@ describe('Explanation generation keeps order and falls back safely', () => {
       comparisonStatus: 'NOT_ASSESSED',
       assessmentReason: 'No concept',
       verificationStatus: 'CONFIRMED',
+      valueSource: 'USER_ENTERED',
+      valueSourceLabel: 'Entered by you.',
     }));
 
     const explanations = await service.explainAnalysisResults(results);
@@ -211,6 +213,8 @@ describe('Gemini output validation rejects unsafe or invented content', () => {
     comparisonStatus: 'BELOW_RANGE',
     assessmentReason: 'Value (10.5) is below 12',
     verificationStatus: 'CONFIRMED',
+    valueSource: 'USER_ENTERED',
+    valueSourceLabel: 'Entered by you.',
   };
 
   const unsafePhrases = [

@@ -34,7 +34,7 @@ export function ManualEntryRow({
               onRemove(index);
             }}
             aria-label={`Remove observation ${rowNumber}`}
-            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Remove</span>
@@ -59,6 +59,7 @@ export function ManualEntryRow({
             onChange={(e) => {
               onChange(index, { ...row, rawTestName: e.target.value });
             }}
+            aria-required="true"
             aria-invalid={errors?.rawTestName !== undefined}
             aria-describedby={
               errors?.rawTestName !== undefined ? `${baseId}-name-error` : undefined
@@ -87,6 +88,7 @@ export function ManualEntryRow({
             onChange={(e) => {
               onChange(index, { ...row, rawValue: e.target.value });
             }}
+            aria-required="true"
             aria-invalid={errors?.rawValue !== undefined}
             aria-describedby={errors?.rawValue !== undefined ? `${baseId}-value-error` : undefined}
             className="w-full rounded-lg border border-[#CBD8D1] bg-[#F8FAF8] px-3 py-2 text-sm text-[#17251F]"

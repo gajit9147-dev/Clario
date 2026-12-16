@@ -128,7 +128,12 @@ export const groundedExplanationSchema = z.object({
   chunkIds: z.array(z.string()),
   sourceIds: z.array(z.string()),
   sources: z.array(verifiedSourceCitationSchema),
-  groundingStatus: z.enum(['GROUNDED_APPROVED_KNOWLEDGE', 'FALLBACK_UNVERIFIED_KNOWLEDGE']),
+  groundingStatus: z.enum([
+    'GROUNDED_APPROVED_KNOWLEDGE',
+    'AI_PLAIN_LANGUAGE',
+    'FALLBACK_UNVERIFIED_KNOWLEDGE',
+  ]),
+  aiDisclaimer: z.optional(z.string()),
   promptVersion: z.string(),
 });
 export type GroundedExplanation = z.infer<typeof groundedExplanationSchema>;

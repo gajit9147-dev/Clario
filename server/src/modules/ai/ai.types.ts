@@ -18,7 +18,11 @@ export interface VerifiedSourceCitation {
   readonly reviewStatus: ReviewStatus;
 }
 
-export type GroundingStatus = 'GROUNDED_APPROVED_KNOWLEDGE' | 'FALLBACK_UNVERIFIED_KNOWLEDGE';
+export type GroundingStatus =
+  | 'GROUNDED_APPROVED_KNOWLEDGE'
+  /** AI restatement of the user's own deterministic facts; no clinical knowledge base involved. */
+  | 'AI_PLAIN_LANGUAGE'
+  | 'FALLBACK_UNVERIFIED_KNOWLEDGE';
 
 export interface GroundedExplanation {
   readonly observationId?: string;
@@ -39,5 +43,7 @@ export interface GroundedExplanation {
   readonly sourceIds: readonly string[];
   readonly sources: readonly VerifiedSourceCitation[];
   readonly groundingStatus: GroundingStatus;
+  /** Fixed disclaimer rendered above AI-written text. Present only when AI wrote the summary. */
+  readonly aiDisclaimer?: string;
   readonly promptVersion: string;
 }

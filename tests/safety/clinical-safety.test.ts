@@ -169,8 +169,14 @@ describe('Knowledge base stays PENDING_REVIEW until clinical review', () => {
     }
   });
 
-  it('pending knowledge never reaches Gemini and the fallback carries the fixed notices', async () => {
-    const generate = vi.fn();
+  it('pending knowledge never reaches Gemini as knowledge, and the AI summary carries the fixed notices', async () => {
+    const generate = vi.fn().mockResolvedValue(
+      JSON.stringify({
+        plainLanguage:
+          'Your report lists this measurement at 10.5 g/dL, and the range printed on the report is 12.0 to 16.0, so the value sits below that printed range.',
+        doctorQuestions: ['What could explain this value being below the range on my report?'],
+      }),
+    );
     const gemini: GeminiClient = { generateStructuredJson: generate };
     const service = createExplanationService({
       ragService: createRagService(repoKnowledge),
@@ -178,8 +184,16 @@ describe('Knowledge base stays PENDING_REVIEW until clinical review', () => {
     });
     const result = analysis.analyzeObservation(base);
     const explanation = await service.explainAnalysisResult(result);
-    expect(generate).not.toHaveBeenCalled();
-    expect(explanation.groundingStatus).toBe('FALLBACK_UNVERIFIED_KNOWLEDGE');
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    const prompt = generate.mock.calls[0]?.[0] as { userPrompt: string };
+    // The pending clinical knowledge must not travel to the provider, only the user's own facts.
+    expect(prompt.userPrompt).not.toContain('iron-containing protein');
+    expect(prompt.userPrompt).not.toContain('src:medlineplus:cbc');
+    expect(prompt.userPrompt).toContain('10.5');
+
+    expect(explanation.groundingStatus).toBe('AI_PLAIN_LANGUAGE');
+    expect(explanation.aiDisclaimer).toBe('AI-generated, informational only, not medical advice.');
     expect(explanation.comparisonStatus).toBe('BELOW_RANGE');
     expect(explanation.labResultStatement).toContain('Reported value: 10.5 g/dL');
     expect(explanation.labResultStatement).toContain('12.0 - 16.0');

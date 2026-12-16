@@ -84,6 +84,15 @@ export function ResultCard({
               </p>
             )}
             <div>
+              {explanation.groundingStatus === 'AI_PLAIN_LANGUAGE' && (
+                <p
+                  className="mb-2 flex items-start gap-1.5 rounded-lg border border-sky-200 bg-sky-50 p-2.5 text-xs font-semibold text-sky-950"
+                  role="note"
+                >
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700" aria-hidden="true" />
+                  <span>{explanation.aiDisclaimer}</span>
+                </p>
+              )}
               <h4 className="font-[var(--font-heading)] text-xs font-bold tracking-wide text-[#236B4D] uppercase">
                 Plain-Language Explanation
               </h4>
@@ -144,7 +153,9 @@ export function ResultCard({
                 >
                   {explanation.groundingStatus === 'GROUNDED_APPROVED_KNOWLEDGE'
                     ? 'Verified Approved Knowledge'
-                    : 'Pending Review (Safe Fallback)'}
+                    : explanation.groundingStatus === 'AI_PLAIN_LANGUAGE'
+                      ? 'AI Summary (No Clinician Review)'
+                      : 'Pending Review (Safe Fallback)'}
                 </span>
               </div>
               {explanation.sources.length > 0 ? (

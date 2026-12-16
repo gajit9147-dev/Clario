@@ -4,7 +4,11 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server/src/app.js';
 import { loadEnvConfig } from '../../server/src/config/env.js';
-import { createExplanationService, type GeminiClient } from '../../server/src/modules/ai/index.js';
+import {
+  AI_PLAIN_LANGUAGE_DISCLAIMER,
+  createExplanationService,
+  type GeminiClient,
+} from '../../server/src/modules/ai/index.js';
 import type { AnalysisResult } from '../../server/src/modules/analysis/index.js';
 import { inspectAndExtractPdf, MAX_PDF_PAGES } from '../../server/src/modules/extraction/index.js';
 import {
@@ -101,8 +105,14 @@ describe('Session creation is rate limited', () => {
 });
 
 describe('Explanation generation keeps order and falls back safely', () => {
-  it('returns one explanation per result in input order without calling Gemini for unmapped tests', async () => {
-    const generate = vi.fn();
+  it('returns one explanation per result in input order and calls the provider once per result', async () => {
+    const generate = vi.fn().mockResolvedValue(
+      JSON.stringify({
+        plainLanguage:
+          'This measurement was not matched to a known CBC test, so only the value you entered is shown.',
+        doctorQuestions: ['What does this test measure?'],
+      }),
+    );
     const gemini: GeminiClient = { generateStructuredJson: generate };
     const service = createExplanationService({
       ragService: createRagService(knowledge),
@@ -130,10 +140,15 @@ describe('Explanation generation keeps order and falls back safely', () => {
     expect(explanations.map((item) => item.observationId)).toEqual(
       results.map((item) => item.observationId),
     );
-    expect(
-      explanations.every((item) => item.groundingStatus === 'FALLBACK_UNVERIFIED_KNOWLEDGE'),
-    ).toBe(true);
-    expect(generate).not.toHaveBeenCalled();
+    expect(explanations.every((item) => item.groundingStatus === 'AI_PLAIN_LANGUAGE')).toBe(true);
+    expect(explanations.every((item) => item.aiDisclaimer === AI_PLAIN_LANGUAGE_DISCLAIMER)).toBe(
+      true,
+    );
+    expect(generate).toHaveBeenCalledTimes(results.length);
+    for (const call of generate.mock.calls) {
+      const prompt = call[0] as { userPrompt: string };
+      expect(prompt.userPrompt).not.toContain('src:');
+    }
   });
 });
 

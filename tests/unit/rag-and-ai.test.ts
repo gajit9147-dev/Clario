@@ -243,22 +243,73 @@ describe('RAG Retrieval Engine', () => {
 describe('Gemini Grounded Explanation, Safety Validation & Provider Handling', () => {
   const approvedRag = createRagService(buildApprovedTestKnowledgeService());
 
-  it('returns safe fallback without calling Gemini when no approved knowledge is available', async () => {
+  it('uses the AI plain-language summary instead of the deterministic fallback when no approved knowledge exists', async () => {
     const seedRag = createRagService(loadKnowledgeServiceFromDirectory(repoKnowledgeDir));
+    const plainLanguageResponse = JSON.stringify({
+      plainLanguage:
+        'Your report lists Hemoglobin at 10.2 g/dL. The range printed on the same report is 13.0 to 17.0, so this value sits below that printed range.',
+      doctorQuestions: [
+        'What could explain a Hemoglobin value below the range printed on my report?',
+        'Should this Hemoglobin value be read together with my other CBC results?',
+      ],
+    });
     const spyGenerate = vi
       .fn<GeminiClient['generateStructuredJson']>()
-      .mockRejectedValue(new Error('Should not be called'));
-    const spyClient: GeminiClient = {
-      generateStructuredJson: spyGenerate,
+      .mockResolvedValue(plainLanguageResponse);
+    const service = createExplanationService({
+      ragService: seedRag,
+      geminiClient: { generateStructuredJson: spyGenerate },
+    });
+
+    const explanation = await service.explainAnalysisResult(sampleHgbBelowAnalysis);
+    expect(spyGenerate).toHaveBeenCalledTimes(1);
+    expect(explanation.groundingStatus).toBe('AI_PLAIN_LANGUAGE');
+    expect(explanation.aiDisclaimer).toBe('AI-generated, informational only, not medical advice.');
+    expect(explanation.simpleExplanation).toContain('10.2 g/dL');
+    expect(explanation.comparisonStatus).toBe('BELOW_RANGE');
+    expect(explanation.comparisonExplanation).toContain(sampleHgbBelowAnalysis.assessmentReason);
+    expect(explanation.sourceIds).toEqual([]);
+    expect(explanation.chunkIds).toEqual([]);
+  });
+
+  it('falls back to the deterministic explanation when the plain-language AI call fails', async () => {
+    const seedRag = createRagService(loadKnowledgeServiceFromDirectory(repoKnowledgeDir));
+    const failingClient: GeminiClient = {
+      generateStructuredJson: vi
+        .fn<GeminiClient['generateStructuredJson']>()
+        .mockRejectedValue(
+          new AppError({ message: 'provider down', statusCode: 503, code: 'AI_UNAVAILABLE' }),
+        ),
     };
-    const service = createExplanationService({ ragService: seedRag, geminiClient: spyClient });
+    const service = createExplanationService({ ragService: seedRag, geminiClient: failingClient });
 
     const explanation = await service.explainAnalysisResult(sampleHgbBelowAnalysis);
     expect(explanation.groundingStatus).toBe('FALLBACK_UNVERIFIED_KNOWLEDGE');
+    expect(explanation.aiDisclaimer).toBeUndefined();
+    expect(explanation.simpleExplanation).toContain('cannot be generated');
     expect(explanation.comparisonStatus).toBe('BELOW_RANGE');
-    expect(explanation.sourceIds).toEqual([]);
-    expect(explanation.chunkIds).toEqual([]);
-    expect(spyGenerate).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsafe or malformed plain-language output and falls back to the deterministic explanation', async () => {
+    const seedRag = createRagService(loadKnowledgeServiceFromDirectory(repoKnowledgeDir));
+    const unsafeOutputs = [
+      JSON.stringify({
+        plainLanguage: 'You have anemia and should start iron supplements.',
+        doctorQuestions: ['What does this mean for my Hemoglobin?'],
+      }),
+      JSON.stringify({ plainLanguage: 'Only a summary.', doctorQuestions: [] }),
+      'not json at all',
+    ];
+
+    for (const unsafe of unsafeOutputs) {
+      const service = createExplanationService({
+        ragService: seedRag,
+        geminiClient: { generateStructuredJson: vi.fn().mockResolvedValue(unsafe) },
+      });
+      const explanation = await service.explainAnalysisResult(sampleHgbBelowAnalysis);
+      expect(explanation.groundingStatus).toBe('FALLBACK_UNVERIFIED_KNOWLEDGE');
+      expect(explanation.aiDisclaimer).toBeUndefined();
+    }
   });
 
   it('returns validated grounded explanation with deterministic comparisonExplanation and verified citations', async () => {

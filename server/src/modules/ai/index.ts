@@ -12,6 +12,18 @@ export {
   type RawGeminiExplanation,
 } from './explanation.schema.js';
 export {
+  AI_PLAIN_LANGUAGE_DISCLAIMER,
+  rawPlainLanguageSchema,
+  validatePlainLanguageResponse,
+  type PlainLanguageExplanation,
+  type RawPlainLanguage,
+} from './plain-language.schema.js';
+export {
+  PLAIN_LANGUAGE_PROMPT_VERSION,
+  PLAIN_LANGUAGE_SYSTEM_PROMPT,
+  buildPlainLanguageUserPrompt,
+} from './prompts/plain-language.prompt.js';
+export {
   DEFAULT_MAX_CACHED_EXPLANATION_SESSIONS,
   buildObservationsFingerprint,
   createProcessLocalExplanationJobCache,

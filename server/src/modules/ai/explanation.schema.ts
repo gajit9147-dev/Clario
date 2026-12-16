@@ -145,7 +145,7 @@ function assertNoStatusContradiction(text: string, status: ComparisonStatus): vo
   }
 }
 
-function assertSafeMedicalText(text: string, analysis: AnalysisResult): void {
+export function assertSafeMedicalText(text: string, analysis: AnalysisResult): void {
   for (const pattern of UNSAFE_DIAGNOSTIC_OR_TREATMENT_PATTERNS) {
     if (pattern.test(text)) {
       throw new AppError({
